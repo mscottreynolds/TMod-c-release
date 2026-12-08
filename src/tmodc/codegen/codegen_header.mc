@@ -34,7 +34,7 @@ import CodegenContext, emit_indent,	emit_var_decl, emit_doc_comment_as_c,
 	codegen_decl_opens_type_order, codegen_type_in_file,
 	codegen_emit_type_preamble, codegen_type_order_skip,
 	codegen_type_order_after_type, codegen_type_order_check,
-	codegen_emit_var_item,
+	codegen_emit_var_item, codegen_emit_slice_typedefs,
 	from tmodc.codegen.codegen_common
 
 
@@ -252,6 +252,7 @@ begin
 	dynbuf_append(ctx.out, "\n\n")
 
 	codegen_emit_c_prelude(ctx.out, n)
+	codegen_emit_slice_typedefs(n, ctx, true)
 
 	// Declaration sequence. It is possible for decls to be NULL.
 	if n^.program_decl.decls <> nil then

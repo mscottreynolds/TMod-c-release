@@ -38,7 +38,9 @@ export type MhTypeSpec = struct
 	is_const: 		bool
 	is_pointer: 	bool
 	is_array:		bool
-	array_size:		size_t 			// 0 = open []; meaningful when is_array
+	is_slice: 		bool 			// [] . A written 0 is size 0 and false.
+	is_incomplete: 	bool 			// [*]. No count.
+	array_size:		size_t 			// 0 = slice or written 0. Meaningful when is_array.
 	name:			^char
 	name_len: 		size_t
 	width: 			int
@@ -585,7 +587,8 @@ begin
 	end
 	tail_len := res_len - rest
 	if tail_len >= 3 and resolved[res_len - 3] == '.' and
-			resolved[res_len - 2] == 'm' and resolved[res_len - 1] == 'h' then
+			resolved[res_len - 2] == 'm' and
+			(resolved[res_len - 1] == 'h' or resolved[res_len - 1] == 't') then
 		if j + tail_len > out_cap then
 			return false
 		end
@@ -608,6 +611,42 @@ begin
 	out[j] := '\0'
 	return true
 end mh_include_from_mh
+
+
+(*
+ * out already holds the .mh path. Keep it when that file exists.
+ * Otherwise use the same path with .mt, and say so.
+ *)
+procedure mh_use_mt_if_mh_missing(out: ^char)
+begin
+	var n: size_t = 0
+	var fp: ^FILE = nil
+	var mt_path: array[4096] of char
+
+	n := strlen(out)
+	if n < 3 or n + 1 > sizeof(mt_path) then
+		return
+	end
+
+	if out[n - 3] <> '.' or out[n - 2] <> 'm' or out[n - 1] <> 'h' then
+		return
+	end
+	fp := fopen(out, "r")
+	if fp <> nil then
+		fclose(fp)
+		return
+	end
+	memcpy(@mt_path[0], out, n)
+	mt_path[n - 1] := 't'
+	mt_path[n] := '\0'
+	fp := fopen(@mt_path[0], "r")
+	if fp == nil then 
+		return
+	end
+	fclose(fp)
+	memcpy(out, @mt_path[0], n + 1)
+	fprintf(stderr, "NOTE: import opened template %s\n", out)
+end mh_use_mt_if_mh_missing
 
 
 (**
@@ -653,12 +692,13 @@ begin
 				unit_name, unit_name_len, @root_len) then
 			return false
 		end
-		return mh_join_path(source_path, root_len, @rel[0], strlen(@rel[0]), out, out_cap)
+		if not mh_join_path(source_path, root_len, @rel[0], strlen(@rel[0]), out, out_cap) then
+			return false
+		end
+		mh_use_mt_if_mh_missing(out)
+		return true
 	end
 
-	// if inner_len > 0 and inner[0] == '/' then
-	// 	memcpy(out, inner, inner_len)
-	// 	out[inner_len] := '\0'
 	if rel_len > 0 and rel[0] == '/' then
 		if rel_len + 1 > out_cap then
 			return false
@@ -675,10 +715,8 @@ begin
 	defer free(dir)
 
 	if dir[strlen(dir) - 1] <> '/' then
-		// snprintf(out, out_cap, "%s/%.*s", dir, inner_len as int, inner)
 		snprintf(out, out_cap, "%s/%s", dir, @rel[0])
 	else
-		// snprintf(out, out_cap, "%s%.*s", dir, inner_len as int, inner)
 		snprintf(out, out_cap, "%s%s", dir, @rel[0])
 	end
 
@@ -938,6 +976,8 @@ begin
 	spec^.is_const := false
 	spec^.is_pointer := false
 	spec^.is_array := false
+	spec^.is_slice := false
+	spec^.is_incomplete := false
 	spec^.array_size := 0
 	spec^.name := nil
 	spec^.name_len := 0
@@ -960,7 +1000,7 @@ end mh_type_spec_alloc
 
 (* Suffix form: the leaf already parsed becomes the element. *)
 procedure mh_type_spec_apply_suffix(path: const ^char, line_no: size_t,
-		spec: ^MhTypeSpec, bound_: size_t)
+		spec: ^MhTypeSpec, bound_: size_t, is_slice: bool, is_incomplete: bool)
 begin
 	var el: ^MhTypeSpec = mh_type_spec_alloc(path, line_no)
 
@@ -971,6 +1011,8 @@ begin
 	el^.width := spec^.width
 
 	spec^.is_array := true
+	spec^.is_slice := is_slice
+	spec^.is_incomplete := is_incomplete
 	spec^.array_size := bound_
 	spec^.is_pointer := false
 	spec^.is_const := el^.is_const
@@ -981,22 +1023,43 @@ begin
 end mh_type_spec_apply_suffix
 
 
-(* [] -> 0. [N] -> N. No leading zero. Absent '[' returns false *)
+(*
+ * [] -> slice. [*] -> incomplete. [0] -> zero length. [N] -> N.
+ * Absent '[' returns false. 
+ *)
 function mh_parse_array_suffix(path: const ^char, line_no: size_t,
-		p: ^pchar, end_: pchar, out_size: ^size_t): bool
+		p: ^pchar, end_: pchar, out_size: ^size_t, out_slice: ^bool,
+		out_incomplete: ^bool): bool
 begin
 	var n: size_t = 0
 	var digits: int = 0
 
 	out_size^ := 0
+	out_slice^ := false
+	out_incomplete^ := false
 	if not mh_match_char(p, end_, '[') then
 		return false
 	end
 	mh_skip_ws(p, end_)
 	if mh_match_char(p, end_, ']') then
+		out_slice^ := true
 		return true
 	end
-	if p^ >= end_ or not isdigit(p^^ as int) or p^^ == '0' then
+	if mh_match_char(p, end_, '*') then
+		if not mh_match_char(p, end_, ']') then
+			mh_fatal(path, line_no, "mh_parse_array_suffix: expected ']' after '*'")
+		end
+		out_incomplete^ := true
+		return true
+	end
+	if p^ < end_ and p^^ == '0' then
+		p^ := p^ + 1
+		if not mh_match_char(p, end_, ']') then
+			mh_fatal(path, line_no, "mh_parse_array_suffix: expected array bound")
+		end
+		return true
+	end
+	if p^ >= end_ or not isdigit(p^^ as int) then
 		mh_fatal(path, line_no, "mh_parse_array_suffix: expected array bound")
 	end
 	while p^ < end_ and isdigit(p^^ as int) do
@@ -1030,6 +1093,8 @@ begin
 	var more_len: size_t = 0
 	var save: ^char = nil
 	var bound_: size_t = 0
+	var is_slice: bool = false
+	var is_incomplete: bool = false
 
 	mh_type_spec_clear(out)
 
@@ -1042,10 +1107,12 @@ begin
 
 	if mh_match_word(p, end_, "array") then
 		out^.is_array := true
-		if not mh_parse_array_suffix(path, line_no, p, end_, @bound_) then
+		if not mh_parse_array_suffix(path, line_no, p, end_, @bound_, @is_slice, @is_incomplete) then
 			mh_fatal(path, line_no, "mh_parse_type_spec: expected '[' after array")
 		end
 		out^.array_size := bound_
+		out^.is_slice := is_slice
+		out^.is_incomplete := is_incomplete
 		if not mh_match_word(p, end_, "of") then
 			mh_fatal(path, line_no, "mh_parse_type_spec: expected 'of' after array")
 		end
@@ -1095,8 +1162,8 @@ begin
 
 	out^.name := start
 	out^.name_len := name_len
-	if mh_parse_array_suffix(path, line_no, p, end_, @bound_) then
-		mh_type_spec_apply_suffix(path, line_no, out, bound_)
+	if mh_parse_array_suffix(path, line_no, p, end_, @bound_, @is_slice, @is_incomplete) then
+		mh_type_spec_apply_suffix(path, line_no, out, bound_, is_slice, is_incomplete)
 	end
 	return true
 end mh_parse_type_spec
@@ -1316,6 +1383,7 @@ begin
 			fields[count].spec.is_const := false
 			fields[count].spec.is_pointer := false
 			fields[count].spec.is_array := false
+			fields[count].spec.is_slice := false
 			fields[count].spec.array_size := 0
 			fields[count].spec.name := nil
 			fields[count].spec.name_len := 0

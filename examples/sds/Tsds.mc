@@ -134,35 +134,35 @@ export type sds = ^char
 
 export type sdshdr5 = packed struct
     flags: uchar            // 3 lsb of type, and 5 msb of string length
-    buf: array[] of char
+    buf: array[*] of char
 end
 
 export type sdshdr8 = packed struct
     length: uint8_t         // used
     alloc: uint8_t          // excluding the header and null terminator
     flags: uchar            // 3 lsb of type, 5 unused bits
-    buf: array[] of char
+    buf: array[*] of char
 end
 
 export type sdshdr16 = packed struct
     length: uint16_t        // used
     alloc: uint16_t         // excluding the header and null terminator
     flags: uchar            // 3 lsb of type, 5 unused bits
-    buf: array[] of char
+    buf: array[*] of char
 end
 
 export type sdshdr32 = packed struct
     length: uint32_t        // used
     alloc: uint32_t         // excluding the header and null terminator
     flags: uchar            // 3 lsb of type, 5 unused bits
-    buf: array[] of char
+    buf: array[*] of char
 end
 
 export type sdshdr64 = packed struct
     length: uint64_t        // used
     alloc: uint64_t         // excluding the header and null terminator
     flags: uchar            // 3 lsb of type, 5 unused bits
-    buf: array[] of char
+    buf: array[*] of char
 end
 
 export define SDS_TYPE_5 = 0

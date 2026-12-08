@@ -156,7 +156,9 @@ begin
 end mh_append_leaf_type_spec
 
 
-(* [N] or []. array_size 0 is an open array. *)
+(*
+ * [N], [0], [*], or []. A slice prints []. [*] prints [*]. A written 0 prints [0].
+ *)
 procedure mh_append_array_suffix(out: ^DynBuf, ty: const ^TType)
 begin
 	var sbuf: array[32] of char
@@ -165,11 +167,15 @@ begin
 		fprintf(stderr, "FATAL ERROR: codegen_mh: array bound is not folded\n")
 		exit(1)
 	end
-	if ty^.array_size > 0 then
+	if ty^.is_incomplete then
+		dynbuf_append(out, "[*]")
+	elsif ty^.is_slice then
+		dynbuf_append(out, "[]")
+	elsif ty^.array_size > 0 then
 		snprintf(@sbuf[0], 32, "[%zu]", ty^.array_size)
 		dynbuf_append(out, @sbuf[0])
 	else
-		dynbuf_append(out, "[]")
+		dynbuf_append(out, "[0]")
 	end
 end mh_append_array_suffix
 

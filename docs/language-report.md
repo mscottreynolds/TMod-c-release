@@ -1,8 +1,8 @@
 # TMod-c Language Report (Draft)
 
 **Status:** Living draft — Wirth-style language report.  
-**Version alignment:** Compiler **0.27.11** (see `CURRENT.md` for implementation status).  
-**Last updated:** 26 November 2026  
+**Version alignment:** Compiler **0.28.1** (see `CURRENT.md` for implementation status).  
+**Last updated:** 7 December 2026  
 
 **Author:** M. Scott Reynolds  
 
@@ -314,11 +314,11 @@ A selective import emits that same C spelling. `AS` does not change it. An expor
 
 `Point::print` and a procedure named `Point__print` are one C symbol. `tmodc.arena.Point::print` and `tmodc.arena.Point.print` are the same pair. That clash is the programmer's to avoid.
 
-**Mutual TMod-c `IMPORT`:** *Planned (25 November 2026). Not implemented.* Makefile subdirectory compilation landed in **0.26.12.213**. Today a cycle can compile because C headers include each other and each `.mh` comes from a previous emit. The compiler still analyzes one unit at a time. An import reads an export table and runs no module body.
+**Mutual TMod-c `IMPORT`:** *Implemented (0.27.12.271).* Makefile subdirectory compilation landed in **0.26.12.213**. The compiler still analyzes one unit at a time. An import reads an export table and runs no module body.
 
 A `.mt` file is that export table in the same text as an `.mh` (`# modc-mh/1`). It is the temporary interface. `-M` still writes the `.mh`, and only after semantic analysis.
 
-`-T` parses a skeleton `.mc` and writes `Unit.mt` beside it. It does not run semantic analysis. It is refused together with `-a`, `-C`, `-H`, or `-M`. A local literal such as `const LIM = 4` is folded. A `CONST` whose value names another module is written without an integer. A type is copied from the source spelling.
+`-T` parses a skeleton `.mc` and writes `Unit.mt` beside it. It does not run semantic analysis. It is refused together with `-a`, `-C`, `-H`, `-M`, `--check-mt`, and `--require-mt`. A local integer literal such as `const LIM = 4` is folded. A `CONST` whose initializer is any other expression is written without an integer. A type is copied from the source spelling. A bound written `array[LIM]` is not folded.
 
 `--check-mt` analyzes the `.mc` and compares the exports `-M` would write with the `.mt`. It writes nothing. The generated-by line is ignored. `-t` stays token tracing. The comparison is the export surface. A private procedure may exist in the `.mc`. A missing export, an extra export, or a different signature fails. A passing check means the body matches that interface.
 
@@ -614,7 +614,7 @@ let q = p^
 x := q^
 ```
 
-over `x := p^^`. v1 does **not** make `p^^` a parse error. A later lint may warn. Field auto-deref is **one** implied peel per `.` selector, not sugar for `^^`. Linked-list `p.next.next` is multiple peels via fields (Oberon allows it; rule 9 is stricter on that shape — review, not a grammar ban). A peel is emitted only when this unit can see that the left side is a pointer. A declaration written here is visible, so `var p: ^Node` and a field `next: ^Node` on a struct in this file make `p.next.value` peel at `p` and again at `next`. An imported field peels only when the struct that declares that field is imported. `import TNode` is enough for `item.var_item` when `item` is `^TNode` and `var_item` is a field of `TNode`. `item.var_item.item_type.is_array` peels at `item_type` only when `TVarItem` is imported as well, because that struct declares `item_type: ^TType`. `TType` must be imported for `is_array` to be a known field. Without `TVarItem`, the field name is still accepted and the generated C has no peel. A written `item_type^.is_array` peels without that import. Index auto-deref is the same rule for `[]` when `p` is a pointer-to-array. `argv: ^char[]` stays one index (`s := argv[i]` is `^char`, not a peel of a pointer-to-array-of-char). Explicit `p^[i]` emits parenthesized C `(*(p))[i]` so `[]` does not bind tighter than unary `*`. If `p` is `^T` and `T` is not an array, `p[i]` is the `i`-th `T` (C `p[i]`); that is pointer arithmetic, not a peel (**0.26.7.191**).
+over `x := p^^`. v1 does **not** make `p^^` a parse error. A later lint may warn. Field auto-deref is **one** implied peel per `.` selector, not sugar for `^^`. Linked-list `p.next.next` is multiple peels via fields (Oberon allows it; rule 9 is stricter on that shape — review, not a grammar ban). A peel is emitted only when this unit can see that the left side is a pointer. A declaration written here is visible, so `var p: ^Node` and a field `next: ^Node` on a struct in this file make `p.next.value` peel at `p` and again at `next`. An imported field peels only when the struct that declares that field is imported. `import TNode` is enough for `item.var_item` when `item` is `^TNode` and `var_item` is a field of `TNode`. `item.var_item.item_type.is_array` peels at `item_type` only when `TVarItem` is imported as well, because that struct declares `item_type: ^TType`. `TType` must be imported for `is_array` to be a known field. Without `TVarItem`, the field name is still accepted and the generated C has no peel. A written `item_type^.is_array` peels without that import. Index auto-deref is the same rule for `[]` when `p` is a pointer-to-array. `argv: ^char[]` stays one index (`s := argv[i]` is `^char`, not a peel of a pointer-to-array-of-char). Explicit `p^[i]` emits parenthesized C `(*(p))[i]` so `[]` does not bind tighter than unary `*`. If `p` is `^T` and `T` is not an array, `p[i]` is the `i`-th `T` (C `p[i]`); that is pointer arithmetic, not a peel (**0.26.7.191**). An index of a written `^Alias`, where `Alias` is itself a pointer, keeps the name `Alias` and clears the pointer flag. A following `.field` warns that the peel was omitted (**0.27.12.270**). A written `^.` still peels.
 
 Rule 9 also objects to **hiding** a dereference in a typedef. Named `type pchar = ^char` is still one visible `^` on that line; `^pchar` is a second pointer type with a name, not a silent `**`. Do not use typedefs to pretend `p^^` is a single star.
 
@@ -688,13 +688,66 @@ These stay one C parameter, with no hidden length:
 - `^T`, including `^pchar` after `type pchar = ^char`. Use this for a C function that takes one pointer. A `char[]` formal would pass a count that definition does not take.
 - `^array[] of T` and `^array[N] of T`. The pointer is on the array (`T (*p)[]`).
 
-A field `buf: array[] of char` is a C flexible array member, not a slice. `countof` of that field has no stored length.
+A field `buf: array[] of char` is the slice struct (*0.28.1.283*). `countof` of that field reads the stored length. A flexible member is `buf: array[*] of char`.
 
-#### Index range *Planned (26 November 2026). Not implemented.*
+#### Slice values and `[*]` *Implemented (0.28.1.273–284).*
+
+**Flag (0.28.1.273).** `[]` and `array of T` with no brackets are a slice (`is_slice`). A written `0`, including a const expression that folds to 0, is a zero-length array. The two types compare different. `-a` prints `ARRAY[]` and `ARRAY[0]`. A formal follows the flag, so `array[0] of T` is not a slice formal. `countof(array[0] of char)`, `countof(array[N] of char)` when `N` is 0, and `countof(char[0])` fold to 0. `countof` of a slice type stays rejected. The `.mh` text is `[]` or `[0]`, and the reader accepts `[0]`. A generated C declarator for a zero-length array still uses empty brackets.
+
+**Variable (0.28.1.274).** A `VAR`, `LET`, or `CONST` whose type is a slice, and whose initializer is absent, is one struct. The C name is `__tmc_slice_` plus the element spelling. `const char` is `__tmc_slice_const_char`. A pointer element is `__tmc_slice_p_char`. The members the compiler writes are `ptr` and `integer length`. TMod-c source does not name them. The declaration is zeroed:
+
+```c
+typedef struct __tmc_slice_char {
+    char *ptr;
+    integer length;
+} __tmc_slice_char;
+
+__tmc_slice_char s = {0};
+```
+
+A brace list stays a C array. `var table: array of integer = { 1, 2, 3 }` is `integer table[] = { 1, 2, 3 }`. Any other initializer is `codegen_slice_value_item: slice value initializer is not implemented`. One nested level is below (*0.28.1.284*). The typedef is emitted once. An exported variable's typedef is in the `.h`. A local's typedef is in the `.c`. One unit may have 32 distinct slice typedefs.
+
+**Length and pointer (0.28.1.275).** On a bare slice variable, through parentheses, `countof(s)` reads `.length` and is not a constant. `s[]` reads `.ptr`. Its type is `^T`, including when the count is 0. A zeroed variable has `countof(s)` 0 and `s[]` nil. On a `char[]` formal the same spellings read `{name}_length` and the pointer parameter. A brace-initialized `array of T` has neither word, so `countof` and `s[]` stay errors there. `a[]` on a fixed array is `empty brackets require a slice`. A slice field uses the same spellings (*0.28.1.283*).
+
+**Copy (0.28.1.276).** `s := t` copies the two words. `return s` copies the two words. The elements stay where they are. The right-hand side is a bare slice variable, through parentheses, or a call whose result is that struct. `type Buf = array[] of char` is the same struct as a written `array[] of char`. The C result is `__tmc_slice_<element>`. An exported function puts that typedef in the `.h`. A local function puts it in the `.c`. A module result and a method type whose result is a slice use the same typedef. A fixed-array result still decays to a pointer. One nested level uses the same struct (*0.28.1.284*). A third level is rejected.
+
+Another right-hand side is `semantic_resolve_stmt: slice value copy is not a slice value`. Compound assignment is `semantic_resolve_stmt: slice value assignment is :=`. A declaration initializer other than a brace list stays `codegen_slice_value_item: slice value initializer is not implemented`.
+
+**Call (0.28.1.278).** A slice variable passed to a `T[]` formal passes `.ptr` and `.length`. The stamp is `-4`, so a count of 0 is still passed. Parentheses around the variable are the same actual. `type Buf = array[] of char` is that struct. A fixed array still passes its folded bound. A `char[]` formal passed onward still passes `{name}_length`.
+
+`s := buf` and `return buf`, when `buf` is a `T[]` formal of the same element type, build `(__tmc_slice_<element>){ buf, buf_length }`. A different element type is `semantic_resolve_stmt: slice value types differ`. A const element passed to a plain slice formal is `semantic_bind_slice_actual: const slice value requires a const slice`.
+
+`show(pick())`, where `pick` returns the struct, stores that value once in `__tmc_svN` and then passes `__tmc_svN.ptr` and `__tmc_svN.length` (*0.28.1.282*). Parentheses around the call are the same actual.
+
+**Range value (0.28.1.279).** `s := a[i..j]` and `return a[i..j]` copy the view into the slice struct. The length is `__tmodc_range_len`. The address is the same pointer a call would pass. Parentheses around the range are the same value. A const base, including a string, matches `array[] of const char`. `"hello"[0..4]` has length 5. A mutable array matches `array[] of char`. A const base copied into `array[] of char` is `semantic_bind_range_actual: const index range requires a const slice`. A mutable range copied into `array[] of const char` is `semantic_accept_range_value: mutable index range cannot match a const slice`. A range of a slice variable or a slice field is `semantic_accept_range_value: index of a slice value is not implemented`.
+
+`countof(a[i..j])` and `a[i..j][k]` stay errors. A range passed to a `T[]` formal stays the split actual. A declaration initializer `var s: array[] of char = buf[0..1]` stays `codegen_slice_value_item: slice value initializer is not implemented`. `return buf[0..1]` from an `integer` function stays `index range is only legal as a slice actual`.
+
+**Index (0.28.1.280).** `s[i]` on a slice variable, through parentheses, is `s.ptr[i]`. The type is the element type. A write through `s[i]` changes that element. The pointer field is `T *`, so an `integer` or a struct element is addressed by `sizeof` of that element. `@s[0]` is `&s.ptr[0]`. It equals `s[]`. There is no count check. A `char[]` formal stays `buf[i]`. A slice field is `r.buf.ptr[i]` (*0.28.1.283*). One nested level uses `.ptr` (*0.28.1.284*). A brace list has no `.ptr`. `s[i..j]` stays `semantic_accept_range_value: index of a slice value is not implemented`.
+
+**Const (0.28.1.281).** `const array[] of T` freezes the pointer and the count. The variable is `const __tmc_slice_<element>`. `s.ptr[i]` stays writable. `s := t` is `semantic_forbid_slice_const_write: const slice cannot be assigned`. `array[] of const T` freezes the elements. `s[i] :=` and `INC`/`DEC` of that element are `semantic_forbid_slice_const_write: const slice element cannot be assigned`. `s[] := p` on a slice variable is `semantic_forbid_slice_const_write: slice pointer is not assignable`. The pointer and the count are copied together.
+
+A copy compares the elements. Slice-level `const` is not part of that match, so a const slice value can be copied into a mutable slice of the same element. Element `const` must still match. A function result written `const array[] of T` emits `const __tmc_slice_<element>`. C ignores a qualifier on a by-value return, and GCC warns `-Wignored-qualifiers`. A result used from C is `array[] of T`.
+
+**Field (0.28.1.283).** A field `buf: array[] of char` is `__tmc_slice_<element>`. `const array[] of T` on that field is `const __tmc_slice_<element>`. The typedef is emitted with the struct. An exported struct puts it in the `.h`. A local struct puts it in the `.c`. `countof(r.buf)` reads `.length` and is not a constant. `r.buf[]` reads `.ptr`. `r.buf[i]` is `r.buf.ptr[i]`. Parentheses are the same field. `r.buf := s`, `s := r.buf`, and `return r.buf` copy the two words. `p^.buf := buf` packs a matching formal into `(__tmc_slice_<element>){ buf, buf_length }`. `show(r.buf)` passes `.ptr` and `.length`. A call in the field base, such as `f().buf`, is evaluated once for the pointer and again for the count. `array[*]` stays the flexible member. The `buf` fields of `sdshdr5`, `sdshdr8`, `sdshdr16`, `sdshdr32`, and `sdshdr64` are `array[*] of char`.
+
+**Nested (0.28.1.284).** One array level under a slice is the slice struct. `array[] of array[N] of T` is `__tmc_slice_aN_<element>`, and `ptr` is `T (*ptr)[N]`. `rows[i][j]` is `rows.ptr[i][j]`. `countof(rows[i])` is `N`. `array[] of array[] of T` is `__tmc_slice_s_<element>`, and `ptr` is `__tmc_slice_<element> *`. `jagged[i][j]` is `jagged.ptr[i].ptr[j]`. `countof(jagged[i])` reads `.length`. A fixed `array[N] of array[] of T` is `__tmc_slice_<element> name[N]`. A formal stays two parameters. The pointer parameter is `T (*a)[N]` or `__tmc_slice_<element> *a`. A third level is `semantic_reject_deep_slice: nested slice is only one level`. An actual such as `jagged[i]` is evaluated once for the pointer and again for the count. Nested fixed-array bounds are written outermost first, so `array[2] of array[4] of char` is `char name[2][4]`.
+
+`[]` is a slice: a pointer to the first element and an `integer` count. `array[] of T` and `T[]` are the same type. A bare name is the whole slice and does not decay. `countof(s)` reads the count. `s[]` reads the stored pointer. Its type is `^T`, including when the count is 0. That spelling is the same on a slice variable and on a `char[]` formal. `s[i]` is `s.ptr[i]` (*0.28.1.280*). `@s[0]` is `&s.ptr[0]` and equals `s[]`. There is no count check. `@s` is the address of the slice struct. One `[]` is one slice. `array[] of array[N] of T` is a slice of fixed rows. `array[] of array[] of T` is a slice of slices, and each inner slice has its own count. A fixed `array[N] of T` stays one contiguous block. A written bound of 0 is a zero-length array.
+
+A formal stays the lowering above: `T *` and a hidden `integer`. A function result is one struct of those two words (*0.28.1.276*). A variable declaration with no initializer is that struct, as above. `s := t` and `return s` copy the two words. The elements stay where they are. A slice variable passed to a `T[]` formal passes the pointer and the count (*0.28.1.278*). A `T[]` formal used as a slice value packs its pointer and its hidden length into the struct (*0.28.1.278*). A field `array[]` is that struct (*0.28.1.283*). One nested level is that struct (*0.28.1.284*). A third level is rejected.
+
+`return "hello"[0..1]` is that slice when the result type is `array[] of const char` (*0.28.1.279*). A range passed to a `T[]` formal stays the split actual above. `array[] of const char` freezes the elements (*0.28.1.281*). `const array[] of char` freezes the pointer and the count (*0.28.1.281*).
+
+`^T` stays one C pointer. `p[i]` is address arithmetic. A C parameter `T a[]` or `T *a` is `^T`.
+
+`array[*] of T` and `T[*]` are an incomplete array (*0.28.1.282*). There is no count. A field is a C flexible array member, `T name[]`. An `extern` variable is `extern T name[]`. The bound lives in another unit. A local `VAR`, `LET`, or `CONST`, a formal, and a function result are `semantic_resolve_decl: incomplete array is a field or an extern`. `countof` of an incomplete array is `semantic_countof_value: operand must be a complete array`. `[*]` is not a slice and not a written `0`. `-a` prints `ARRAY[*]`. The `.mh` text is `[*]`. There is no `slice` keyword.
+
+#### Index range *Implemented (0.27.12.270)*
 
 `a[i..j]` is an inclusive view, the same bounds as `for … to`. Both ends are required. Each side is a full expression, so `a[i + 1..j - 1]` is `(i + 1)` through `(j - 1)`. The length is `end - start + 1`. A free `1..10` and a `case` label stay deferred. `for` keeps `to` and `downto`.
 
-The range is a slice actual. A direct call, a procedure variable, and a callable field accept it. Assignment, `return`, `countof(a[i..j])`, and `a[i..j][k]` are errors. `return a[i..j]` stays illegal unless a later case has no other spelling. The base is any value that already allows one index: a fixed array, a slice formal, a `^T`, a `string`, or a flexible array member. The element type is the type of `base[start]`, including const. A `string` or a string literal matches `const char[]`. A mutable array matches `char[]` and `const char[]`. A const base does not match a plain `char[]`, and it does not match a `VAR` or `REF` formal. A range does not match a fixed `array[N]` formal. For a `VAR` or `REF` open-array formal the pointer is already `&base[start]`. The call does not add a second `@`.
+The range is a slice actual. A direct call, a procedure variable, and a callable field accept it. `s := a[i..j]` and `return a[i..j]` copy the view when the destination is that slice (*0.28.1.279*). `countof(a[i..j])` and `a[i..j][k]` are errors. The base is any value that already allows one index: a fixed array, a slice formal, a `^T`, a `string`, or a flexible array member. The element type is the type of `base[start]`, including const. A `string` or a string literal matches `const char[]`. A mutable array matches `char[]` and `const char[]`. A const base does not match a plain `char[]`, and it does not match a `VAR` or `REF` formal. A range does not match a fixed `array[N]` formal. For a `VAR` or `REF` open-array formal the pointer is already `&base[start]`. The call does not add a second `@`.
 
 Base, start, and end are evaluated once, left to right. The length arithmetic is signed `integer`. Overflow wraps like a C `int`. When the result is negative, the count is 0:
 
@@ -704,6 +757,8 @@ if (__n < 0) __n = 0;
 ```
 
 If that count is 0 and the start is negative, the address is the base. `[0..-1]` does not form `&base[-1]`. Any other start is `&base[start]`, including a negative start with a positive count and a start past the object. The compiler does not check the start against a known length, at compile time or at run time, and it does not call `strlen`. `"hello world"[0..10]` is the 11 letters. `[0..4]` lowers to `&"hello world"[0]` and `5`. There is no step, no from-the-end index, no reversed view, and no comparison of a range with a string.
+
+The length is the function `__tmodc_range_len`. The call's hidden-length stamp is `-3`, so a count of 0 is still passed. The base, the start, and the end are stored once, in that order, immediately before the call. Another argument of the same call is evaluated when the call runs.
 
 Hosted `main` stays `int main(int argc, char **argv)`, or `(void)` when the program has no parameters. The program function gains the length. The wrapper does not copy the program list onto `main`.
 
@@ -1193,6 +1248,8 @@ end
 
 `(* C: not a destructor; compiler inserts the deferred statement before each in-scope RETURN/BREAK/CONTINUE and at the closing brace. exit(1) skips it. *)`
 
+A valued `return` stores the result in `__ret_l` plus the source line only when a `DEFER` that this `return` will run is already in scope (*0.28.1.277*). The value is assigned, those defers run, and the function returns the temporary. A valued `return` with no reached `DEFER` is `return` of the expression. `ENSURE` still runs before that return.
+
 ### 7.4 `INC` / `DEC` / `ASSERT`
 
 ```mod-c
@@ -1538,9 +1595,9 @@ A type operand is legal (`countof(array[4] of integer)`). A type alias of a fixe
 
 An imported array type folds (*0.27.9.260*). `export type Quad complete integer[4]` makes `countof(Quad)` and `countof(fixtures.arralias.Quad)` the constant 4. `export type Alias complete Quad` follows `Quad` when that name is in scope, including a star scope, so `countof(Alias)`, `countof(a)` on `var a: Alias`, and `array[countof(Alias)]` fold. `import Alias` alone does not carry the bound, and that `countof` is an error.
 
-Rejected: pointers, scalars, `string`, and an open array that is not a slice formal. `array_size == 0` is an open array and is also how `array[0]` is spelled. This is not string length. No VLAs.
+Rejected: pointers, scalars, `string`, and a slice. A written bound of 0 is a zero-length array. `countof(array[0] of T)` folds to 0 (*0.28.1.273*). This is not string length. No VLAs.
 
-**Slice formal (0.27.1.219):** `countof` of an open-array formal reads the hidden `integer` length inserted after the pointer (§5.4). That result is not a constant. `countof` of a fixed array is unchanged. `countof` of a flexible array member stays rejected.
+**Slice formal (0.27.1.219):** `countof` of an open-array formal reads the hidden `integer` length inserted after the pointer (§5.4). That result is not a constant. `countof` of a fixed array is unchanged. `countof` of a flexible array member stays rejected. `countof` of a bare slice variable reads the struct's length and is not a constant (*0.28.1.275*). `countof` of a slice field reads that same length (*0.28.1.283*). `array[countof(s)]` stays illegal. `countof` of `array[*] of T` is rejected (*0.28.1.282*).
 
 Interim `LEN(designator)` (*0.26.8.194*) is removed. It accepted a designator only and always emitted the sizeof division.
 
@@ -1726,8 +1783,24 @@ Do not maintain a second full EBNF elsewhere.
 | 25 November 2026 | **§5.4 method-type slice call (0.27.10.265):** a call through a procedure variable or a callable field inserts the hidden `integer` length from that method type. A slice formal passes its hidden integer. An actual with no element count is an error. A non-slice `VAR` or `REF` formal on a method type does not gain `&`. |
 | 25 November 2026 | **§4.2 / §7.1 character `CONST` (0.27.10.267):** a character literal folds to the host int and emits no C object. `'\xff'` is -1. An octal value above 255 is masked to eight bits. `'a' + 1` needs a written `integer` type. A folded `const C = 'a'` is the integer 97 in a `case` label. A character literal still matches another character literal by token text. |
 | 25 November 2026 | **§3.2 `.mt` template (planned, not implemented):** a `.mt` is an export table in the same text as an `.mh`. `-T` writes it from a skeleton with no semantic analysis. `--check-mt` compares a body's exports with that file. When the `.mt` is present, `-C`, `-H`, and `-M` write nothing unless the check passes. `--require-mt` makes a missing template a failure. Lookup uses `Unit.mh` when it exists, and `Unit.mt` only when it does not. |
-| 26 November 2026 | **§5.4 index range (planned, not implemented):** `a[i..j]` is an inclusive slice actual. The length is `end - start + 1`, clamped to 0 with `if`. Both ends are required. A const base matches `const char[]`. `return a[i..j]` stays illegal. No runtime bounds check. A free `1..10` and a `case` label stay deferred. |
+| 26 November 2026 | **§5.4 index range (locked; implemented 0.27.12.270):** `a[i..j]` is an inclusive slice actual. The length is `end - start + 1`, clamped to 0 with `if`. Both ends are required. A const base matches `const char[]`. `return a[i..j]` stays illegal. No runtime bounds check. A free `1..10` and a `case` label stay deferred. |
+| 28 November 2026 | **§5.4 index range (0.27.12.270):** the bracket form is a slice actual. The length is `__tmodc_range_len`. The stamp `-3` passes that count, including 0. Base, start, and end are stored once immediately before the call. |
+| 28 November 2026 | **§5.3 index of `^Alias`:** when `Alias` is a pointer, `p[i].field` warns that the peel was omitted. The index keeps the name `Alias` and clears the pointer flag. A written `^.` still peels. |
 | 26 November 2026 | **§4.2 / §8.2 bare formal (0.27.11.268):** `n: T` is a local copy. `n :=`, `INC(n)`, and `DEC(n)` change that copy and not the caller. Passing stays by value. `const n: T` stays the freeze. `ref` still forbids a bare-name assign. `CONST REF` still forbids a write through the formal. |
+| 28 November 2026 | **§5.4 slice value and `[*]` (planned, not implemented):** `[]` is a pointer plus a count. A formal stays two C parameters. A variable, a field, or a result is one struct. `countof(s)` is the count. `s[]` is the stored pointer, type `^T`, including when the count is 0. `array[*] of T` is an incomplete array with no count: a flexible member, or an `extern` array. `^T` stays one C pointer. `return a[i..j]` waits on the slice result type. |
+| 1 December 2026 | **§3.2 mutual import (0.27.12.271):** a `.mt` file is the temporary export table. `-T` writes it from a skeleton with no semantic analysis. `--check-mt` compares the exports and writes nothing. When `Unit.mt` is present, `-C`, `-H`, and `-M` write nothing if that check fails. Lookup uses `Unit.mh`, then `Unit.mt`. A quoted `"foo.mh"` does not open `foo.mt`. |
+| 3 December 2026 | **§5.4 / §10.2 slice flag (0.28.1.273):** `[]` and `array of T` are a slice. A written `0` is a zero-length array. `countof` of that array folds to 0. The `.mh` text is `[]` or `[0]`. A formal follows the flag. |
+| 3 December 2026 | **§5.4 slice variable (0.28.1.274):** a `VAR`, `LET`, or `CONST` with no initializer is `__tmc_slice_<element> { ptr, length }`, zeroed with `{0}`. A brace list stays a C array. A field stays a flexible member. A formal stays two parameters. |
+| 4 December 2026 | **§5.4 / §10.2 slice length and pointer (0.28.1.275):** `countof(s)` on a bare slice variable reads `.length` and is not a constant. `s[]` reads `.ptr`, type `^T`, including count 0. A formal uses `{name}_length` and the pointer parameter. A brace list and a fixed array reject `s[]`. |
+| 4 December 2026 | **§5.4 slice copy (0.28.1.276):** `s := t` and `return s` copy the two words. A function result is `__tmc_slice_<element>`. |
+| 4 December 2026 | **§7.3 return temporary (0.28.1.277):** a valued `return` uses `__ret_l` plus the source line only when a reached `DEFER` will run. A valued `return` with no reached `DEFER` is `return` of the expression. |
+| 4 December 2026 | **§5.4 slice call (0.28.1.278):** a slice variable passed to a `T[]` formal passes `.ptr` and `.length`. A matching formal packs into `(__tmc_slice_<element>){ ptr, length }`. A call result must be stored before that pass. |
+| 5 December 2026 | **§5.4 slice range (0.28.1.279):** `s := a[i..j]` and `return a[i..j]` copy the view. The length is `__tmodc_range_len`. A const base matches `array[] of const char`. `countof(a[i..j])` and `a[i..j][k]` stay errors. |
+| 5 December 2026 | **§5.4 slice index (0.28.1.280):** `s[i]` on a slice variable is `s.ptr[i]`. `@s[0]` equals `s[]`. There is no count check. A formal stays `buf[i]`. |
+| 5 December 2026 | **§5.4 slice const (0.28.1.281):** `const array[] of T` freezes the pointer and the count. `array[] of const T` freezes the elements. `s[] :=` is not a separate assignment. A by-value `const` result is ignored by C. |
+| 5 December 2026 | **§5.4 incomplete array and slice call (0.28.1.282):** `array[*] of T` has no count. A field is `T name[]`. An `extern` is `extern T name[]`. A local, a formal, and a result are rejected. `show(pick())` stores the slice once, then passes the pointer and the count. |
+| 7 December 2026 | **§5.4 / §10.2 slice field (0.28.1.283):** a field `array[]` is `__tmc_slice_<element>`. `countof(r.buf)`, `r.buf[]`, and `r.buf[i]` use that struct. `array[*]` stays the flexible member. A slice of an array stays the old C array. |
+| 7 December 2026 | **§5.4 one nested level (0.28.1.284):** `array[] of array[N]` and `array[] of array[]` are the slice struct. A third level is rejected. Nested fixed-array bounds are written outermost first. |
 
 ---
 

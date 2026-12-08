@@ -18,7 +18,7 @@ import MhModule, MhExport, MhFormal, MhField, MhTypeSpec, mh_path_is_mh,
 	mh_strip_string_literal, mh_resolve_import_path, mh_reader_load, mh_module_find, 
 	mh_module_free, mh_export_to_symkind, 
 	from tmodc.mh.mh_reader
-import TOK_NUMBER, TOK_ADD, TOK_SUB, TOK_MUL, TOK_DIV, 
+import TOK_NUMBER, TOK_ADD, TOK_SUB, TOK_MUL, TOK_DIV, TOK_COLON_EQ,
 	TOK_MOD, TOK_KEYWORD_MOD, TOK_REAL, TOK_CHAR, TOK_STRING,
 	TOK_AT, TOK_CARET, TOK_BITWISE_AND, TOK_BITWISE_OR, TOK_BITWISE_NOT,
 	TOK_BITWISE_LSHIFT, TOK_BITWISE_RSHIFT, TOK_POWER,
@@ -46,8 +46,8 @@ import
 	from tmodc.node
 import 
 	pTType, type_create_named, type_create_array, type_is_builtin_name, 
-	type_is_portable_rebindable, type_copy_shell, type_create_opaque, type_equals, 
-	TType,
+	type_is_portable_rebindable, type_copy_shell, type_create_opaque, 
+	type_create_incomplete, type_equals, TType,
 	from tmodc.ttype
 
 import size_t, memcmp, memcpy, strlen, strtol, exit, fprintf, snprintf,
@@ -92,6 +92,10 @@ export type TSemanticContext = struct
 	unit_name_len: 		size_t
 	stars: 				array[32] of TStarImport
 	star_count: 		size_t
+	range_nodes: 		^pNode 		// every a[i..j] seen while resolving
+	range_count: 		size_t
+	range_cap: 			size_t
+	range_seq: 			int 		// next range_id; 0 means not accepted
 end
 
 export type pTSemanticContext = ^TSemanticContext
@@ -674,15 +678,15 @@ end semantic_array_param_view
 
 
 (**
- * Open-array slice: array_size 0 and not a pointer-to-array.
- * array[0] shares this spelling.
+ * Open-array slice: is_slice, and not a pointer-to-array.
+ * array[0] is array_size 0 and is_slice false.
  *)
 function semantic_type_is_open_slice(ty: pTType): bool
 begin
 	var view: pTType = nil
 
 	view := semantic_array_param_view(ty)
-	if view == nil or view^.is_pointer or view^.array_size <> 0 then
+	if view == nil or view^.is_pointer or not view^.is_slice then
 		return false
 	end
 	return true
@@ -697,7 +701,8 @@ begin
 	var view: pTType = nil
 
 	view := semantic_array_param_view(ty)
-	if view == nil or view^.is_pointer or view^.array_size == 0 then
+	if view == nil or view^.is_pointer or 
+			view^.is_slice or view^.is_incomplete then
 		return -1
 	end
 	return view^.array_size as int
@@ -742,6 +747,352 @@ end semantic_bare_slice_param
 
 
 (*
+ * Brace-initialized array of T stays a C array. It has no .ptr or .length.
+ *)
+function semantic_decl_is_brace_array(decl: pNode): bool
+begin
+	if decl == nil then
+		return false
+	end
+	if decl^.kind <> NODE_VAR_ITEM and decl^.kind <> NODE_CONST_ITEM and
+			decl^.kind <> NODE_LET_ITEM then
+		return false
+	end
+	if decl^.var_item.initializer == nil then
+		return false
+	end
+	return decl^.var_item.initializer^.kind == NODE_ARRAY_LITERAL
+end semantic_decl_is_brace_array
+
+
+(*
+ * Bare slice variable, through parentheses. Not a formal. Not a brace list.
+ *)
+function semantic_slice_value_ident(d: pNode): pNode
+begin
+	var sym: pTSymbol = nil
+
+	while d <> nil and d^.kind == NODE_PAREN do
+		d := d^.paren.expr
+	end
+	if d == nil or d^.kind <> NODE_IDENT or d^.resolved_sym == nil then
+		return nil
+	end
+	sym :=  d^.resolved_sym
+	if sym^.kind <> SYM_KIND_VAR and sym^.kind <> SYM_KIND_LET and
+			sym^.kind <> SYM_KIND_CONST then
+		return nil
+	end
+	if not semantic_type_is_open_slice(sym^.symbol_type) then
+		return nil
+	end
+	if semantic_decl_is_brace_array(sym^.decl) then
+		return nil
+	end
+	return d
+end semantic_slice_value_ident
+
+
+(*
+ * Field whose C object is the slice struct, through parentheses.
+ * Not a flexible member. Not a slice of an array.
+ *)
+function semantic_slice_value_field(d: pNode): pNode
+begin
+	while d <> nil and d^.kind == NODE_PAREN do
+		d := d^.paren.expr
+	end
+	if d == nil or d^.kind <> NODE_FIELD_ACCESS then
+		return nil
+	end
+	if not d^.field_access.is_slice_value then
+		return nil
+	end
+	return d
+end semantic_slice_value_field
+
+
+(*
+ * Slice variable or slice field. Not a formal. Not a brace list.
+ *)
+function semantic_slice_value_object(d: pNode): pNode
+begin
+	var found: pNode = nil
+
+	found := semantic_slice_value_ident(d)
+	if found <> nil then
+		return found
+	end
+	return semantic_slice_value_field(d)
+end semantic_slice_value_object
+
+
+(*
+ * One array level under a slice. A fixed array[n] of a non-array,
+ * or a slice of a non-array. Deeper nesting is not this.
+ *)
+function semantic_slice_elem_one(elem: pTType): bool
+begin
+	if elem == nil then
+		return false
+	end
+	if not elem^.is_array then
+		return true
+	end
+	if elem^.is_incomplete or elem^.is_pointer then
+		return false
+	end
+	if elem^.element_type == nil or elem^.element_type^.is_array then
+		return false
+	end
+	return true
+end semantic_slice_elem_one
+
+
+(*
+ * Expression whose C object is the slice struct.
+ * A variable, a field, or an index that yields a slice.
+ * Not a formal.
+ *)
+function semantic_expr_is_slice_struct(e: pNode): bool
+begin
+	while e <> nil and e^.kind == NODE_PAREN do
+		e := e^.paren.expr
+	end
+	if e == nil or semantic_bare_slice_param(e) <> nil then
+		return false
+	end
+	if semantic_slice_value_object(e) <> nil then
+		return true
+	end
+	if e^.kind == NODE_ARRAY_INDEX and e^.array_index.slice_result then
+		return true
+	end
+	return false
+end semantic_expr_is_slice_struct
+
+
+(*
+ * Slice value that lowers to the named struct.
+ * Nil for a formal's pointer-to-array, a fixed array, and a slice
+ * nested more than one level.
+ *)
+function semantic_slice_value_type(ty: pTType): pTType
+begin
+	var view: pTType = nil
+
+	view := semantic_array_param_view(ty)
+	if view == nil or view^.is_pointer or not view^.is_slice then
+		return nil
+	end
+	if not semantic_slice_elem_one(view^.element_type) then
+		return nil
+	end
+	return view
+end semantic_slice_value_type
+
+
+(*
+ * Expression that is already the two-word struct.
+ * A bare slice varialbe, a slice field, a call whose result is that struct,
+ * or a slice formal.
+ *)
+function semantic_slice_value_expr(ctx: pTSemanticContext, e: pNode): bool
+begin
+	var ty: pTType = nil
+
+	while e <> nil and e^.kind == NODE_PAREN do
+		e := e^.paren.expr
+	end
+	if e == nil then
+		return false
+	end
+	if semantic_expr_is_slice_struct(e) then
+		return true
+	end
+	if semantic_bare_slice_param(e) <> nil then
+		return true
+	end
+	if e^.kind <> NODE_CALL then
+		return false
+	end
+	ty := semantic_type_of_expr(ctx, e)
+	return semantic_slice_value_type(ty) <> nil
+end semantic_slice_value_expr
+
+
+(*
+ * a[i..]] copied into a slice value. Sets range_id so the range is kept.
+ * A const base matches a const element. A mutable base matches a plain element.
+ *)
+function semantic_accept_range_value(ctx: pTSemanticContext, dest: pTType, expr: pNode): bool
+begin
+	var rng: pNode = expr
+	var elem: pTType = nil
+	var base_const: bool = false
+
+	while rng <> nil and rng^.kind == NODE_PAREN do
+		rng := rng^.paren.expr
+	end
+	if rng == nil or rng^.kind <> NODE_ARRAY_INDEX or
+			rng^.array_index.range_end == nil then
+		return false
+	end
+	if dest == nil or dest^.element_type == nil then
+		return false
+	end
+	if semantic_expr_is_slice_struct(rng^.array_index.array_) then
+		semantic_error_at(rng,
+			"semantic_accept_range_value: index of a slice value is not implemented")
+	end
+	elem := semantic_range_element(ctx, rng^.array_index.array_)
+	if elem == nil then
+		semantic_error_at(rng,
+			"semantic_accept_range_value: index range base cannot be indexed")
+	end
+	if not semantic_range_elem_match(ctx, elem, dest^.element_type) then
+		semantic_error_at(rng,
+			"semantic_accept_range_value: index range element does not match this slice")
+	end
+	base_const := semantic_range_base_const(rng^.array_index.array_, elem)
+	if base_const and not dest^.element_type^.is_const then
+		semantic_error_at(rng,
+			"semantic_accept_range_value: const index range requires a const slice")
+	end
+	if not base_const and dest^.element_type^.is_const then
+		semantic_error_at(rng,
+			"semantic_accept_range_value: mutable index range cannot match a const slice")
+	end
+	ctx^.range_seq := ctx^.range_seq + 1
+	rng^.array_index.range_id := ctx^.range_seq
+	rng^.array_index.range_elem := elem
+	return true
+end semantic_accept_range_value
+
+
+(*
+ * The two words match. Slice-level const is not part of the value.
+ * Element const must match.
+ *)
+function semantic_slice_copy_match(ctx: pTSemanticContext, a: pTType, b: pTType): bool
+begin
+	if a == nil or b == nil or a^.element_type == nil or b^.element_type == nil then
+		return false
+	end
+	if not semantic_range_elem_match(ctx, a^.element_type, b^.element_type) then
+		return false
+	end
+	return a^.element_type^.is_const == b^.element_type^.is_const
+end semantic_slice_copy_match
+
+
+(*
+ * const array[] of T freezes the pointer and the count. 
+ * array[] of const T freezes the elements.
+ * s[] is not a separate assignment target.
+ *)
+procedure semantic_forbid_slice_const_write(ctx: pTSemanticContext, lhs: pNode)
+begin
+	var d: pNode = lhs
+	var ty: pTType = nil
+	var view: pTType = nil
+
+	while d <> nil and d^.kind == NODE_PAREN do
+		d := d^.paren.expr
+	end
+	if d == nil then
+		return
+	end
+	if semantic_expr_is_slice_struct(d) then
+		view := semantic_slice_value_type(semantic_type_of_expr(ctx, d))
+		if view <> nil and view^.is_const then
+			semantic_error_at(lhs,
+				"semantic_forbid_slice_const_write: const slice cannot be assigned")
+		end
+		return
+	end
+	if d^.kind <> NODE_ARRAY_INDEX or d^.array_index.range_end <> nil then
+		return
+	end
+	if d^.array_index.index == nil then
+	if semantic_expr_is_slice_struct(d^.array_index.array_) then
+			semantic_error_at(lhs,
+				"semantic_forbid_slice_const_write: slice pointer is not assignable")
+		end
+		return
+	end
+	ty := semantic_type_of_designator(ctx, d^.array_index.array_)
+	view := semantic_array_param_view(ty)
+	if view <> nil and view^.is_slice and view^.element_type <> nil and
+			view^.element_type^.is_const then
+		semantic_error_at(lhs, 
+			"semantic_forbid_slice_const_write: const slice element cannot be assigned")
+	end
+end semantic_forbid_slice_const_write
+
+
+(*
+ * := and return copy the struct. A formal packs into that struct.
+ *)
+procedure semantic_require_slice_copy(ctx: pTSemanticContext, dest: pTType, expr: pNode)
+begin
+	var expect: pTType = nil
+	var actual: pTType = nil
+
+	expect := semantic_slice_value_type(dest)
+	if expect == nil then
+		return
+	end
+	if semantic_accept_range_value(ctx, expect, expr) then
+		return
+	end
+	if not semantic_slice_value_expr(ctx, expr) then
+		semantic_error_at(expr,
+			"semantic_resolve_stmt: slice value copy is not a slice value")
+	end
+	actual := semantic_slice_value_type(semantic_type_of_expr(ctx, expr))
+	if actual == nil or not semantic_slice_copy_match(ctx, expect, actual) then
+		semantic_error_at(expr,
+			"semantic_resolve_stmt: slice value types differ")
+	end
+end semantic_require_slice_copy
+
+
+function semantic_slice_ptr_base(d: pNode): bool
+begin
+	if semantic_bare_slice_param(d) <> nil then
+		return true
+	end
+	return semantic_expr_is_slice_struct(d)
+end semantic_slice_ptr_base
+
+
+(*
+ * ^T for a slice's stored pointer. A pointer element keeps that type
+ * on resolved_type so the outer flag is one more pointer.
+ *)
+function semantic_pointer_to_element(ctx: pTSemanticContext, elem: pTType): pTType
+begin
+	var p: pTType = nil
+
+	if ctx == nil or elem == nil then
+		return nil
+	end
+	p := type_copy_shell(ctx^.arena, elem)
+	p^.is_array := false
+	p^.is_slice := false
+	p^.array_size := 0
+	p^.is_pointer := true
+	if elem^.is_pointer then
+		p^.name := nil
+		p^.name_len := 0
+		p^.resolved_type := elem
+	end
+	return p
+end semantic_pointer_to_element
+
+
+(*
  * Resolve a formal before the slice test.
  * ^DynBuf and any name this unit does not import stay unresolved.
  * Resolving them reports an unknown type, and they are not slices.
@@ -774,8 +1125,222 @@ end semantic_resolve_formal_for_slice
 
 
 (*
+ * Element type of base[start]. string and a string literal are const char.
+ * Nil when the base cannot be indexed.
+ *)
+function semantic_range_element(ctx: pTSemanticContext, base: pNode): pTType
+begin
+	var ty: pTType = nil
+	var elem: pTType = nil
+
+	ty := semantic_type_of_expr(ctx, base)
+	if ty == nil then
+		return nil
+	end
+	if not ty^.is_array and not ty^.is_pointer and ty^.resolved_type <> nil then
+		ty := ty^.resolved_type
+	end
+	if semantic_type_name_is(ty, "string", 6) then
+		elem := type_create_named(ctx^.arena, "char", 4)
+		elem^.is_const := true
+		return elem
+	end
+	if ty^.is_pointer and ty^.is_array and ty^.element_type <> nil then
+		elem := ty^.element_type
+		if ty^.is_const and not elem^.is_const then
+			elem := type_copy_shell(ctx^.arena, elem)
+			elem^.is_const := true
+		end
+		return elem
+	end
+	if ty^.is_pointer then
+		elem := type_copy_shell(ctx^.arena, ty)
+		elem^.is_pointer := false
+		return elem
+	end
+	if ty^.is_array and ty^.element_type <> nil then
+		elem := ty^.element_type
+		if ty^.is_const and not elem^.is_const then
+			elem := type_copy_shell(ctx^.arena, elem)
+			elem^.is_const := true
+		end
+		return elem
+	end
+	return nil
+end semanitc_range_element
+
+
+(*
+ * True when the indexed object is const. A CONST formal and a CONST
+ * variable count. LET does not.
+ *)
+function semantic_range_base_const(base: pNode, elem: pTType): bool
+begin
+	var d: pNode = base
+	var sym: pTSymbol = nil
+
+	if elem <> nil and elem^.is_const then
+		return true
+	end
+	if base <> nil and base^.kind == NODE_LITERAL and base^.token.kind == TOK_STRING then
+		return true
+	end
+	while d <> nil do
+		if d^.kind == NODE_PAREN then
+			d := d^.paren.expr
+		elsif d^.kind == NODE_FIELD_ACCESS then
+			d := d^.field_access.record_
+		elsif d^.kind == NODE_ARRAY_INDEX then
+			d := d^.array_index.array_
+		elsif d^.kind == NODE_UNARY and d^.unary.op == TOK_CARET then
+			d := d^.unary.operand
+		else
+			break
+		end
+	end
+	if d == nil or d^.kind <> NODE_IDENT or d^.resolved_sym == nil then
+		return false
+	end
+	sym := d^.resolved_sym
+	if sym^.kind == SYM_KIND_CONST then
+		return true
+	end
+	if sym^.kind == SYM_KIND_PARAM and sym^.decl <> nil and
+			sym^.decl^.kind == NODE_PARAM and sym^.decl^.param.is_const then
+		return true
+	end
+	return false
+end semantic_range_base_const
+
+
+function semantic_slice_formal_const(formal: pNode): bool
+begin
+	var view: pTType = nil
+
+	if formal == nil or formal^.kind <> NODE_PARAM then
+		return false
+	end
+	if formal^.param.is_const then
+		return true
+	end
+	view := semantic_array_param_view(formal^.param.param_type)
+	if view == nil then
+		return false
+	end
+	if view^.is_const then
+		return true
+	end
+	if view^.element_type <> nil and view^.element_type^.is_const then
+		return true
+	end
+	return false
+end semantic_slice_formal_const
+
+
+(*
+ * Same element, ignoring const. Const is a separate check.
+ *)
+function semantic_range_elem_match(ctx: pTSemanticContext, a: pTType, b: pTType): bool
+begin
+	var a1: pTType = nil
+	var b1: pTType = nil
+
+	if a == nil or b == nil then
+		return false
+	end
+	if a^.resolved_type <> nil then
+		a := a^.resolved_type
+	end
+	if b^.resolved_type <> nil then
+		b := b^.resolved_type
+	end
+	a1 := type_copy_shell(ctx^.arena, a)
+	b1 := type_copy_shell(ctx^.arena, b)
+	a1^.is_const := false
+	b1^.is_const := false
+	return type_equals(a1, b1)
+end semantic_range_elem_match
+
+
+procedure semantic_range_bound(ctx: pTSemanticContext, e: pNode)
+begin
+	var ty: pTType = nil
+
+	if e == nil then
+		semantic_error_at(e, "semantic_range_bound: index range is missing a bound")
+	end
+	ty := semantic_type_of_expr(ctx, e)
+	if ty == nil then
+		return
+	end
+	if not semantic_type_is_integerish(ty) then
+		semantic_error_at(e, "semantic_range_bound: index range bound must be an integer")
+	end
+end semantic_range_bound
+
+
+procedure semantic_note_range(ctx: pTSemanticContext, n: pNode)
+begin
+	arena_append_ptr(ctx^.arena,
+		(@ctx^.range_nodes) as ppvoid,
+		@ctx^.range_count,
+		@ctx^.range_cap,
+		n)
+end semantic_note_range
+
+
+(*
+ * a[i..j] passed to an open-array formal. Stamp -3. The length is not a 
+ * folded int: 0 must still be passed, and a variable length is an expression.
+ *)
+procedure semantic_bind_range_actual(ctx: pTSemanticContext, formal: pNode,
+		rng: pNode, slot: ^int)
+begin
+	var elem: pTType = nil
+	var view: pTType = nil
+	var base_const: bool = false
+
+	elem := semantic_range_element(ctx, rng^.array_index.array_)
+	if elem == nil then
+		semantic_error_at(rng, "semantic_bind_range_actual: index range base cannot be indexed")
+	end
+	view := semantic_array_param_view(formal^.param.param_type)
+	if view == nil or view^.element_type == nil or
+			not semantic_range_elem_match(ctx, elem, view^.element_type) then
+		semantic_error_at(rng, "semantic_bind_range_actual: index range element does not match the slice")
+	end
+	base_const := semantic_range_base_const(rng^.array_index.array_, elem)
+	if base_const and (formal^.param.is_var or formal^.param.is_ref) then
+		semantic_error_at(rng, "semantic_bind_range_actual: const index range cannot match a VAR or REF slice")
+	end
+	if base_const and not semantic_slice_formal_const(formal) then
+		semantic_error_at(rng, "semantic_bind_range_actual: const index range requires a const slice")
+	end
+	ctx^.range_seq := ctx^.range_seq + 1
+	rng^.array_index.range_id := ctx^.range_seq
+	rng^.array_index.range_elem := elem
+	slot^ := -3
+end semantic_bind_range_actual
+
+
+procedure semantic_reject_bare_ranges(ctx: pTSemanticContext)
+begin
+	var i: size_t = 0
+	var r: pNode = nil
+
+	for i := 1 to ctx^.range_count do
+		r := ctx^.range_nodes[i - 1]
+		if r <> nil and r^.kind == NODE_ARRAY_INDEX and r^.array_index.range_id == 0 then
+			semantic_error_at(r, "semantic_resolve_expr: index range is only legal as a slice actual")
+		end
+	end
+end semantic_reject_bare_ranges
+
+
+(*
  * Formal is an open-array slice. A non-slice leaves the slot at 0.
  * Positive stamp: folded bound. -2: the actual is a slice formal.
+ * -3: bracket range. -4: a slice variable or a slice field. The length is .length.
  *)
 procedure semantic_bind_slice_actual(ctx: pTSemanticContext, formal: pNode,
 		actual: pNode, slot: ^int)
@@ -784,6 +1349,8 @@ begin
 	var n: int = 0
 	var sp: pNode = nil
 	var counted: pNode = actual
+	var view: pTType = nil
+	var fv: pTType = nil
 
 	if slot == nil or formal == nil or formal^.kind <> NODE_PARAM or
 			formal^.param.param_type == nil then
@@ -801,6 +1368,11 @@ begin
 			counted^.unary.op == TOK_AT then
 		counted := counted^.unary.operand
 	end
+	if counted <> nil and counted^.kind == NODE_ARRAY_INDEX and
+			counted^.array_index.range_end <> nil then
+		semantic_bind_range_actual(ctx, formal, counted, slot)
+		return
+	end
 	aty := semantic_type_of_expr(ctx, counted)
 	n := semantic_fixed_array_count(aty)
 	if n > 0 then
@@ -810,6 +1382,44 @@ begin
 	sp := semantic_bare_slice_param(counted)
 	if sp <> nil then
 		slot^ := -2
+		return
+	end
+	if semantic_expr_is_slice_struct(counted) and
+			semantic_slice_value_type(aty) <> nil then
+		view := semantic_slice_value_type(aty)
+		fv := semantic_array_param_view(formal^.param.param_type)
+		if view == nil or fv == nil or view^.element_type == nil or
+				fv^.element_type == nil or
+				not semantic_range_elem_match(ctx, view^.element_type,
+					fv^.element_type) then
+			semantic_error_at(actual,
+				"semantic_bind_slice_actual: slice value element does not match the formal")
+		end
+		if view^.element_type^.is_const and not semantic_slice_formal_const(formal) then
+			semantic_error_at(actual,
+				"semantic_bind_slice_actual: const slice value requires a const slice")
+		end
+		slot^ := -4
+		return
+	end
+	if counted <> nil and counted^.kind == NODE_CALL and
+			semantic_slice_value_type(aty) <> nil then
+		view := semantic_slice_value_type(aty)
+		fv := semantic_array_param_view(formal^.param.param_type)
+		if view == nil or fv == nil or view^.element_type == nil or
+				fv^.element_type == nil or
+				not semantic_range_elem_match(ctx, view^.element_type,
+						fv^.element_type) then
+			semantic_error_at(actual,
+				"semantic_bind_slice_actual: slice value element does not match the formal")
+		end
+		if view^.element_type^.is_const and not semantic_slice_formal_const(formal) then
+			semantic_error_at(actual,
+				"semantic_bind_slice_actual: const slice value requires a const slice")
+		end
+		ctx^.range_seq := ctx^.range_seq + 1
+		counted^.call.slice_temp := ctx^.range_seq
+		slot^ := -4
 		return
 	end
 	semantic_error_at(actual,
@@ -875,6 +1485,17 @@ begin
 			return nil
 
 		case NODE_ARRAY_INDEX:
+			if n^.array_index.index == nil and n^.array_index.range_end == nil then
+				var view: pTType = nil
+
+				ety := semantic_type_of_designator(ctx, n^.array_index.array_)
+				view := semantic_array_param_view(ety)
+				if view == nil or not view^.is_slice or view^.element_type == nil or
+						not semantic_slice_ptr_base(n^.array_index.array_) then
+					return nil
+				end
+				return semantic_pointer_to_element(ctx, view^.element_type)
+			end
 			ety := semantic_type_of_designator(ctx, n^.array_index.array_)
 			if ety == nil then
 				return nil
@@ -1421,6 +2042,26 @@ begin
 end semantic_check_extends_clashes
 
 
+(*
+ * array[] of array[] of array[] , and array] of array[N] of array[M],
+ * are more than one level.
+ *)
+procedure semantic_reject_deep_slice(ty: pTType, at: pNode)
+begin
+	var view: pTType = nil
+
+	view := semantic_array_param_view(ty)
+	if view == nil or view^.is_pointer or not view^.is_slice then
+		return
+	end
+	if view^.element_type <> nil and view^.element_type^.is_array and
+			not semantic_slice_elem_one(view^.element_type) then
+		semantic_error_at(at,
+			"semantic_reject_deep_slice: nested slice is only one level")
+	end
+end seantic_reject_deep_slice
+
+
 (**
  * Resolve field types inside a STRUCT ... END type body. 
  *)
@@ -1447,6 +2088,7 @@ begin
 			semantic_resolve_struct_type(ctx, f^.field_decl.nested, at)
 		elsif f <> nil and f^.field_decl.field_type <> nil then
 			semantic_resolve_type(ctx, f^.field_decl.field_type, at)
+			semantic_reject_deep_slice(f^.field_decl.field_type, f)
 		end
 	end
 	semantic_check_extends_clashes(ctx, st, at)
@@ -1706,7 +2348,7 @@ end semantic_countof_array_type
 
 (**
  * Element count of a COUNTOF operand. Outermost complete fixed array.
- * array_size 0 is an open array (array[0] shares that spelling) and is rejected.
+ * A slice has no folded bound. A written 0 folds to 0.
  * Sets sizeof_expr.folded and sizeof_expr.count on success.
  * An imported alias is followed to the array it names.
  *)
@@ -1751,6 +2393,12 @@ begin
 			end
 			return false
 		end
+		if semantic_expr_is_slice_struct(d) then
+			if msg <> nil then
+				msg^ := "semantic_countof_value: slice length is not a constant"
+			end
+			return false
+		end
 		ty := semantic_type_of_designator(ctx, d)
 		if ty == nil then
 			ty := semantic_type_of_expr(ctx, d)
@@ -1758,7 +2406,7 @@ begin
 	end
 
 	ty := semantic_countof_array_type(ctx, ty)
-	if ty == nil or ty^.is_pointer or not ty^.is_array or ty^.array_size == 0 then
+	if ty == nil or ty^.is_pointer or not ty^.is_array or ty^.is_slice or ty^.is_incomplete then
 		if msg <> nil then
 			msg^ := "semantic_countof_value: operand must be a complete array"
 		end
@@ -1978,6 +2626,7 @@ begin
 
 	if mt^.method_type.return_type <> nil then
 		semantic_resolve_type(ctx, mt^.method_type.return_type, at)
+		semantic_reject_incomplete(mt^.method_type.return_type, at)
 	end
 
 	if mt^.method_type.params <> nil and mt^.method_type.params^.kind == NODE_PARAM_LIST then
@@ -2955,7 +3604,12 @@ begin
 		if el == nil then
 			return nil
 		end
-		ty := type_create_array(ctx^.arena, el, spec^.array_size)
+		if spec^.is_incomplete then
+			ty := type_create_incomplete(ctx^.arena, el)
+		else
+			ty := type_create_array(ctx^.arena, el, spec^.array_size)
+			ty^.is_slice := spec^.is_slice
+		end
 		ty^.is_const := spec^.is_const
 		ty^.is_pointer := spec^.is_pointer
 		return ty
@@ -3613,6 +4267,19 @@ begin
 end semantic_register_import
 
 
+procedure semantic_reject_incomplete(ty: pTType, at: pNode)
+begin
+	var view: pTType = nil
+
+	view := semantic_array_param_view(ty)
+	if view <> nil and view^.is_incomplete then
+		semantic_error_at(at,
+			"semantic_reject_incomplete: incomplete array is a field or an extern")
+	end
+	semantic_reject_deep_slice(ty, at)
+end semantic_reject_incomplete
+
+
 (**
  * Register a parameter list (NODE_PARAM_LIST or program_decl.params array).
  *)
@@ -3633,6 +4300,7 @@ begin
 
 		if param^.param.param_type <> nil then
 			semantic_resolve_type(ctx, param^.param.param_type, param)
+			semantic_reject_incomplete(param^.param.param_type, param)
 		end
 
 		semantic_define(ctx, SYM_KIND_PARAM, param^.param.name, param^.param.name_len,
@@ -4636,6 +5304,9 @@ begin
 		if semantic_bare_slice_param(d) <> nil then
 			return
 		end
+		if semantic_expr_is_slice_struct(d) then
+			return
+		end
 	end
 
 	if not semantic_countof_value(ctx, n, @val, @msg) then
@@ -4715,14 +5386,40 @@ begin
 
 		case NODE_ARRAY_INDEX:
 			semantic_resolve_expr(ctx, n^.array_index.array_)
-			semantic_resolve_expr(ctx, n^.array_index.index)
-			n^.array_index.auto_deref := false
-			begin
-				var arr_ty: pTType = nil
+			if semantic_expr_is_slice_struct(n^.array_index.array_) then
+				var ity: pTType = nil
 
-				arr_ty := semantic_type_of_designator(ctx, n^.array_index.array_)
-				if semantic_type_is_pointer_to_array(arr_ty) then
-					n^.array_index.auto_deref := true
+				n^.array_index.base_slice := true
+				if n^.array_index.index <> nil and n^.array_index.range_end == nil then
+					ity := semantic_type_of_designator(ctx, n)
+					if semantic_slice_value_type(ity) <> nil then
+						n^.array_index.slice_result := true
+					end
+				end
+			end
+			if n^.array_index.index == nil and n^.array_index.range_end == nil then
+				if not semantic_slice_ptr_base(n^.array_index.array_) then
+					semantic_error_at(n,
+						"semantic_resolve_expr: empty brackets require a slice")
+				end
+			else
+				semantic_resolve_expr(ctx, n^.array_index.index)
+				if n^.array_index.range_end <> nil then
+					semantic_resolve_expr(ctx, n^.array_index.range_end)
+				end
+				n^.array_index.auto_deref := false
+				begin
+					var arr_ty: pTType = nil
+
+					arr_ty := semantic_type_of_designator(ctx, n^.array_index.array_)
+					if semantic_type_is_pointer_to_array(arr_ty) then
+						n^.array_index.auto_deref := true
+					end
+				end
+				if n^.array_index.range_end <> nil then
+					semantic_range_bound(ctx, n^.array_index.index)
+					semantic_range_bound(ctx, n^.array_index.range_end)
+					semantic_note_range(ctx, n)
 				end
 			end
 
@@ -4751,7 +5448,29 @@ begin
 						semantic_error_at(n, "semantic_resolve_expr, unknown field for STRUCT type")
 					end
 				end
-				// else: foreign / untyped left side - leave depth 0
+				// No struct body. A pointer alias dropped by an index still
+				// has its name. The shell's resolved_type is nil.
+				if rec_ty <> nil and rec_ty^.name <> nil and rec_ty^.name_len > 0 and
+						not semantic_type_is_pointer(rec_ty) then
+					var asym: pTSymbol = nil
+
+					asym := symtab_lookup(ctx^.scope, rec_ty^.name, rec_ty^.name_len)
+					if asym <> nil and asym^.kind == SYM_KIND_TYPE and
+							semantic_type_is_pointer(asym^.symbol_type) then
+						fprintf(stderr, 
+							"WARNING: line %d col %d: semantic_resolve_expr: %.*s is a pointer; the peel was omitted\n", 
+							n^.token.line, n^.token.column,
+							rec_ty^.name_len as int, rec_ty^.name)
+					end
+				end
+				begin
+					var fty: pTType = nil
+
+					fty := semantic_type_of_designator(ctx, n)
+					if semantic_slice_value_type(fty) <> nil then
+						n^.field_access.is_slice_value := true
+					end
+				end
 			end
 
 		case NODE_SIZEOF:
@@ -4782,6 +5501,7 @@ begin
 			semantic_forbid_for_control_write(ctx, n^.binary.left)
 			semantic_forbid_param_mode_write(n^.binary.left)
 			semantic_forbid_let_write(n^.binary.left)
+			semantic_forbid_slice_const_write(ctx, n^.binary.left)
 			if n^.binary.right <> nil then
 				semantic_resolve_expr(ctx, n^.binary.right)
 			end
@@ -4831,8 +5551,6 @@ begin
 			semantic_resolve_expr(ctx, item^.var_item.initializer)
 		end
 
-		// if item^.var_item.item_type <> nil then
-		// 	semantic_resolve_type(ctx, item^.var_item.item_type, item)
 		if item^.var_item.item_type == nil and item^.var_item.initializer <> nil then
 			// Item 21a: infer type from initializer when ":" was omitted.
 			item^.var_item.item_type := semantic_type_of_expr(ctx, item^.var_item.initializer)
@@ -4843,6 +5561,9 @@ begin
 
 		if item^.var_item.item_type <> nil then
 			semantic_resolve_type(ctx, item^.var_item.item_type, item)
+			if not (decl^.kind == NODE_VAR_DECL and decl^.var_decl.is_extern) then
+				semantic_reject_incomplete(item^.var_item.item_type, item)
+			end
 		end
 
 		// EXENDS: var p: Parent = child => upcast on initializer
@@ -5088,11 +5809,18 @@ begin
 			semantic_resolve_expr(ctx, n^.binary.left)
 			semantic_forbid_param_mode_write(n^.binary.left)
 			semantic_forbid_let_write(n^.binary.left)
+			semantic_forbid_slice_const_write(ctx,n^.binary.left)
 			semantic_resolve_expr(ctx, n^.binary.right)
 			begin
 				var lhs_ty: pTType = nil
 				lhs_ty := semantic_type_of_expr(ctx, n^.binary.left)
 				semantic_maybe_upcast(ctx, n^.binary.right, lhs_ty)
+				if semantic_expr_is_slice_struct(n^.binary.left) then
+					if n^.binary.op <> TOK_COLON_EQ then
+						semantic_error_at(n, "semantic_resolve_stmt: slice value assignment is :=")
+					end
+					semantic_require_slice_copy(ctx, lhs_ty, n^.binary.right)
+				end
 			end
 
 		case NODE_IF:
@@ -5176,6 +5904,7 @@ begin
 						end
 					end
 					semantic_maybe_upcast(ctx, n^.ret.expr, ret_ty)
+					semantic_require_slice_copy(ctx, ret_ty, n^.ret.expr)
 				end
 			end
 
@@ -5190,6 +5919,7 @@ begin
 			semantic_resolve_expr(ctx, n^.binary.left)
 			semantic_forbid_param_mode_write(n^.binary.left)
 			semantic_forbid_let_write(n^.binary.left)
+			semantic_forbid_slice_const_write(ctx, n^.binary.left)
 			if n^.binary.right <> nil then
 				semantic_resolve_expr(ctx, n^.binary.right)
 			end
@@ -5708,6 +6438,7 @@ begin
 		case NODE_ARRAY_INDEX:
 			semantic_rec_walk(g, caller, n^.array_index.array_)
 			semantic_rec_walk(g, caller, n^.array_index.index)
+			semantic_rec_walk(g, caller, n^.array_index.range_end)
 
 		case NODE_FIELD_ACCESS:
 			semantic_rec_walk(g, caller, n^.field_access.record_)
@@ -6091,6 +6822,7 @@ begin
 		if root^.program_decl.param_count > 0 then
 			if root^.program_decl.return_type <> nil then
 				semantic_resolve_type(ctx, root^.program_decl.return_type, root)
+				semantic_reject_deep_slice(root^.program_decl.return_type, root)
 			end
 			semantic_register_param_list(ctx, root^.program_decl.params, root^.program_decl.param_count)
 		end
@@ -6161,16 +6893,17 @@ begin
 				end
 				if decl^.proc_decl.return_type <> nil then
 					semantic_resolve_type(ctx, decl^.proc_decl.return_type, decl)
+					semantic_reject_incomplete(decl^.proc_decl.return_type, decl)
 				end
 				sym := semantic_proc_sym_name(ctx, decl)
 				if decl^.proc_decl.is_extern then
-					semantic_define_or_refine(ctx, SYM_KIND_PROC, sym.name, sym.length,			\
+					semantic_define_or_refine(ctx, SYM_KIND_PROC, sym.name, sym.length,
 						decl^.proc_decl.return_type, decl, decl^.proc_decl.is_exported)
 				elsif decl^.proc_decl.is_forward or decl^.proc_decl.body == nil then
-					semantic_define_or_complete_forward(ctx, SYM_KIND_PROC, sym.name, sym.length, 	\
+					semantic_define_or_complete_forward(ctx, SYM_KIND_PROC, sym.name, sym.length,
 						decl^.proc_decl.return_type, decl, decl^.proc_decl.is_exported)
 				else
-					semantic_define_or_complete_forward(ctx, SYM_KIND_PROC, sym.name, sym.length,	\
+					semantic_define_or_complete_forward(ctx, SYM_KIND_PROC, sym.name, sym.length,
 						decl^.proc_decl.return_type, decl, decl^.proc_decl.is_exported)
 				end
 			end
@@ -6184,17 +6917,18 @@ begin
 				end
 				if decl^.proc_decl.return_type <> nil then
 					semantic_resolve_type(ctx, decl^.proc_decl.return_type, decl)
+					semantic_reject_incomplete(decl^.proc_decl.return_type, decl)
 				end
 				sym := semantic_proc_sym_name(ctx, decl)
 
 				if decl^.proc_decl.is_extern then
-					semantic_define_or_refine(ctx, SYM_KIND_FUNC, sym.name, sym.length,				\
+					semantic_define_or_refine(ctx, SYM_KIND_FUNC, sym.name, sym.length,
 						decl^.proc_decl.return_type, decl, decl^.proc_decl.is_exported)
 				elsif decl^.proc_decl.is_forward or decl^.proc_decl.body == nil then
-					semantic_define_or_complete_forward(ctx, SYM_KIND_FUNC, sym.name, sym.length,	\
+					semantic_define_or_complete_forward(ctx, SYM_KIND_FUNC, sym.name, sym.length,
 						decl^.proc_decl.return_type, decl, decl^.proc_decl.is_exported)
 				else
-					semantic_define_or_complete_forward(ctx, SYM_KIND_FUNC, sym.name, sym.length,	\
+					semantic_define_or_complete_forward(ctx, SYM_KIND_FUNC, sym.name, sym.length,
 						decl^.proc_decl.return_type, decl, decl^.proc_decl.is_exported)
 				end
 			end
@@ -6240,9 +6974,14 @@ begin
 	ctx.package_path_len 	:= 0
 	ctx.unit_name 		:= nil
 	ctx.unit_name_len 	:= 0
-	ctx.star_count 	:= 0
+	ctx.star_count 		:= 0
+	ctx.range_nodes 	:= nil
+	ctx.range_count 	:= 0
+	ctx.range_cap 		:= 0
+	ctx.range_seq 		:= 0
 
 	semantic_analyze_program(@ctx, root)
+	semantic_reject_bare_ranges(@ctx)
 end
 
 

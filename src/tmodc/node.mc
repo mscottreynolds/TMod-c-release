@@ -476,8 +476,10 @@ export type TCall = struct
 	auto_deref: 		bool 			// Oberon p.method: receiver is ^T: emit (*(p))
 	base_depth:			size_t 			// EXTENDS: ".base" hops after peel (0 = owner type)
 	slice_arg: 			^int 			// parallel to args; nil if no slice formal.
-										// 0 - none, -2 = pass actual's _length > 0 = folded count
+										// 0 - none, -2 = pass _length, -3 bracket range, -4 slice value, 
+										// >0 folded count
 	receiver_slice: 	int 			// same encoding for the instance receiver
+	slice_temp: 		int 			// >0: this call is stored in __tmpc_svN before a slice formal
 end
 
 (** Array indexing *)
@@ -485,6 +487,11 @@ export type TArrayIndex = struct
 	array_: 		^TNode 		// left side (ident, fields, etc.)
 	index: 			^TNode 		// Index expression
 	auto_deref: 	bool 		// Oberon p[i]: left is ^array; emit (*(p))[i]
+	range_end:		^TNode 		// nil: a[i]. Otherwise a[index..range_end]
+	range_elem: 	^TType 		// element of base[start] when range_end is set
+	range_id: 		int 		// >0 when a slice formal accepted this range
+	base_slice: 	bool 		// base lowers to the slice struct; emit .ptr
+	slice_result: 	bool 		// this index expression is a slice struct
 end
 
 (** Field access *)
@@ -494,6 +501,7 @@ export type TFieldAccess = struct
 	field_len: 		size_t
 	base_depth: 	size_t 		// EXTENDS: number of ".base" before field (0 = own/synthetic)
 	auto_deref: 	bool 		// Oberron p.x: left is ^T; emit (*(p)).field
+	is_slice_value: bool 		// ield lowers to the slice struct
 end
 
 (** Expression statement *)
@@ -1039,7 +1047,14 @@ begin
 			print_kind_line_column(n, kind_name)
 			printf("\n")
 			node_print(n.array_index.array_, indent + 1)
-			node_print(n.array_index.index, indent + 1)
+			if n.array_index.index <> nil then
+				node_print(n.array_index.index, indent + 1)
+			else
+				printf("[]\n")
+			end
+			if n.array_index.range_end <> nil then
+				node_print(n.array_index.range_end, indent + 1)
+			end
 
 		case NODE_FIELD_DECL:
 			kind_name := "FIELD_DECL"

@@ -13,6 +13,7 @@ program tmodc.modc(args: ^char[]): int
  * 8 August 2026 - Add quiet flag
  * 3 September 2026 - Refactor for 0.26.5.176
  * 21 September 2026 - Several .mc inputs; each unit a fresh arena
+ * 1 December 2026 - Adding Template file command options.
  *)
 
 
@@ -29,6 +30,7 @@ import TParser::init, TParser::parse
     from tmodc.parser.parser_main
 
 import NODE_PROGRAM, node_print, TNode, pNode,
+    NODE_CONST_DECL, NODE_LITERAL, SYM_KIND_CONST, symbol_create, pTSymbol,
     from tmodc.node
 import VERSION, VERSION_BASE, BUILD_NUMBER 
     from version
@@ -50,8 +52,10 @@ import Arena, arena_init, arena_free,
     from tmodc.arena
 import TSymbolTable 
     from tmodc.semantic.symtab
-import utils_strndup 
+import utils_strndup, utils_parse_integer_literal,
     from tmodc.utils
+import TOK_NUMBER,
+    from tmodc.lexer.Lexer
 
 
 type pchar = ^char
@@ -72,6 +76,9 @@ type TCommandLine = struct
     generate_c: bool        (* -C seen *)
     generate_h: bool        (* -H seen *)
     generate_mh: bool       (* -M seen *)
+    write_mt: bool          (* -T seen; write Unit.mt *)
+    check_mt: bool          (* --check-mt *)
+    require_mt: bool        (* --require-mt *)
     mc_input_file: pchar
     c_output_path: pchar    (* explicit path only; nil = output from unit name *)
     h_output_path: pchar
@@ -374,6 +381,9 @@ end resolve_output_path
     results.generate_c := false
     results.generate_h := false
     results.generate_mh := false
+    results.write_mt := false
+    results.check_mt := false
+    results.require_mt := false
     results.mc_input_file := nil
     results.c_output_path := nil
     results.h_output_path := nil
@@ -393,13 +403,18 @@ end resolve_output_path
                 fprintf(stderr, "  -a, --ast        Display the Abstract Syntax Tree with semantic analysis.\n")
                 fprintf(stderr, "  -i, --info       Dislay options passed to Mod-c\n")
                 fprintf(stderr, "  -t, --tokens     Enable token tracing in AST\n")
+                fprintf(stderr, "\n")
                 fprintf(stderr, "  -C [file.c]      Generate C and companion .h; default stem from the source filename\n")
                 fprintf(stderr, "                   Several .mc: omit [file.c]; use -d for a shared output directory\n")
                 fprintf(stderr, "  -H [file.h]      Generate header; default stem from the source filename\n")
                 fprintf(stderr, "  -M [file.mh]     Generate modc-mh/1 export table\n")
+                fprintf(stderr, "  -T               Write Unit.mt beside the source; no semantic analysis\n")
+                fprintf(stderr, "  --check-mt       Compare exports with Unit.mt and write nothing\n")
+                fprintf(stderr, "  --require-mt     Fail when Unit.mt is missing\n")
                 fprintf(stderr, "  -d directory     Output directory for auto-named -C/-H files\n")
                 fprintf(stderr, "  -b basename      Output base name (stem) for auto-named -C/-H files\n")
                 fprintf(stderr, "                   (-b and explicit -C/-H/-M paths are illegal with several inputs)\n")
+                fprintf(stderr, "\n")
                 fprintf(stderr, "  -q, --quiet      Quiet operation\n")
                 fprintf(stderr, "  --debug          Turn on debug statements (default off)\n")
                 fprintf(stderr, "  --assert-off     Turn off assert statements (default on)\n")
@@ -454,6 +469,16 @@ end resolve_output_path
                     inc(i)
                     results.mh_output_path := args[i]
                 end
+
+            elsif strcmp(arg, "-T") == 0 then
+                results.write_mt := true
+
+            elsif strcmp(arg, "--check-mt") == 0 then
+                results.check_mt := true
+
+            elsif strcmp(arg, "--require-mt") == 0 then
+                results.require_mt := true
+
             elsif strcmp(arg, "-d") == 0 and i + 1 < argc then
                 inc(i)
                 results.output_dir := args[i]
@@ -552,6 +577,244 @@ end allocate_source_file
 
 
 (*
+ * Write a finished DynBuf to file_name. An empty buffer creates no file.
+ *)
+function write_buffer_file(buf: ^DynBuf, file_name: pchar, quiet: bool): int
+begin
+    var return_code: int = 0
+
+    if file_name == nil then
+        perror("ERROR: modc.write_buffer_file: output file_name not specified")
+        return_code += 1
+    elsif buf^.used > 0 then
+        let out_file: pFILE = fopen(file_name, "w")
+        if out_file == nil then
+            perror("ERROR: modc.write_buffer_file: Cannot open out_file")
+            return_code += 1
+        else
+            fputs(buf^.data, out_file)
+            fclose(out_file)
+            if not quiet then
+                printf("Code generation complete: %s\n", file_name)
+            end
+        end
+    end
+
+    return return_code
+end write_buffer_file
+
+
+(*
+ * Fill out_buffer with the modc-mh/1 text -M would write.
+ * The caller inits and frees the buffer. No file is opened.
+ *)
+procedure mh_export_text(context: ^InitialContext, out_buffer: ^DynBuf)
+begin
+    context^.target := TARGET_MH
+    context^.out := out_buffer
+    codegen_generate(context^)
+    context^.out := nil
+end mh_export_text
+
+
+(*
+ * One line, without the newline. at advances past it.
+ *)
+function mh_take_line(text: ^char, text_len: size_t, at: ^size_t,
+        start: ^size_t, line_len: ^size_t): bool
+begin
+    var i: size_t = 0
+
+    if text == nil or at == nil or start == nil or line_len == nil then
+        return false
+    end
+    if at^ >= text_len then
+        return false
+    end
+    i := at^
+    start^ := i
+    while i < text_len and text[i] <> '\n' do
+        inc(i)
+    end
+    line_len^ := i - start^
+    if i < text_len and text[i] == '\n' then
+        inc(i)
+    end
+    at^ := i
+    return true
+end mh_take_line
+
+
+function mh_line_is_generated(text: ^char, start: size_t, line_len: size_t): bool
+begin
+    var prefix: string = "# Generated by "
+    var plen: size_t = 0
+
+    plen := strlen(prefix)
+    if text == nil or line_len < plen then
+        return false
+    end
+    return memcmp(text + start, prefix, plen) == 0
+end mh_line_is_generated
+
+
+(*
+ * Next line that is part of the export surface.
+ * The generated-by line is not part of that surface.
+ *)
+function mh_next_export_line(text: ^char, text_len: size_t, at: ^size_t,
+        start: ^size_t, line_len: ^size_t): bool
+begin
+    while mh_take_line(text, text_len, at, start, line_len) do
+        if not mh_line_is_generated(text, start^, line_len^) then
+            return true
+        end
+    end
+    return false
+end mh_next_export_line
+
+
+function mh_exports_match(got: ^char, got_len: size_t,
+        exp: ^char, exp_len: size_t): bool
+begin
+    var gi: size_t = 0
+    var ei: size_t = 0
+    var gs: size_t = 0
+    var es: size_t = 0
+    var gl: size_t = 0
+    var el: size_t = 0
+    var got_more: bool = false
+    var exp_more: bool = false
+    // var scanning: bool = true
+
+    // while scanning do
+    loop
+        got_more := mh_next_export_line(got, got_len, @gi, @gs, @gl)
+        exp_more := mh_next_export_line(exp, exp_len, @ei, @es, @el)
+        if not got_more and not exp_more then
+            return true
+        end
+        if not got_more or not exp_more then
+            return false
+        end
+        if gl <> el or memcmp(got + gs, exp + es, gl) <> 0 then
+            return false
+        end
+    end
+    // return false
+end mh_exports_match
+
+
+(*
+ * True when Unit.mt is beside the source and can be opened.
+ *)
+function mt_template_present(input_file: pchar, unit_name: string,
+        unit_len: size_t): bool
+begin
+    var mt_path: pchar = nil
+    var fp: ^FILE = nil
+
+    mt_path := resolve_output_path(input_file, unit_name, unit_len, nil, nil, ".mt")
+    if mt_path == nil then
+        return false
+    end
+    defer free(mt_path)
+
+    fp := fopen(mt_path, "r")
+    if fp == nil then
+        return false
+    end
+    fclose(fp)
+    return true
+end mt_template_present
+
+
+
+(*
+ * Compare the exports -M would write with Unit.mt besid ethe source.
+ * Write nothing. Return 0 on a match.
+ *)
+function check_mt_file(context: ^InitialContext, input_file: pchar,
+        unit_name: string, unit_len: size_t, quiet: bool): int
+begin
+    var mt_path: pchar = nil
+    var mt_text: pchar = nil
+    var mh_buf: DynBuf = {0}
+
+    mt_path := resolve_output_path(input_file, unit_name, unit_len, nil, nil, ".mt")
+    if mt_path == nil then
+        fprintf(stderr, "ERROR: --check-mt: could not determine .mt path\n")
+        return 1
+    end
+    defer free(mt_path)
+
+    mt_text := allocate_source_file(mt_path)
+    if mt_text == nil then
+        fprintf(stderr, "ERROR: --check-mt: cannot read template %s\n", mt_path)
+        return 1
+    end
+    defer free(mt_text)
+
+    dynbuf_init(@mh_buf)
+    defer dynbuf_free(@mh_buf)
+    mh_export_text(context, @mh_buf)
+
+    if not mh_exports_match(mh_buf.data, mh_buf.used, mt_text, strlen(mt_text)) then
+        fprintf(stderr, "ERROR: --check-mt: exports differ from %s\n", mt_path)
+        return 1
+    end
+    if not quiet then
+        printf("check-mt: %s\n", mt_path)
+    end
+    return 0
+end check_mt_file
+
+
+(*
+ * A bare integer literal becomes the const value the .mh write prints.
+ * Any other initializer is left unset, so no integer is written.
+ *)
+function mt_literal_integer(n: pNode, out_val: ^integer): bool
+begin
+    if n == nil or n^.kind <> NODE_LITERAL or n^.token.kind <> TOK_NUMBER then
+        return false
+    end
+    out_val^ := utils_parse_integer_literal(n^.token.start, n^.token.length) as integer
+    return true
+end mt_literal_integer
+
+
+procedure mt_stamp_local_consts(arena: ^Arena, root: pNode)
+begin
+    var i: size_t = 0
+    var j: size_t = 0
+
+    if root == nil or root^.kind <> NODE_PROGRAM then
+        return
+    end
+    for i := 1 to root^.program_decl.count do
+        var d: pNode = root^.program_decl.decls[i - 1]
+
+        if d <> nil and d^.kind == NODE_CONST_DECL then
+            for j := 1 to d^.const_decl.count do
+                var item: pNode = d^.const_decl.items[j - 1]
+                var val: integer = 0
+                var sym: pTSymbol = nil
+
+                if item <> nil and mt_literal_integer(item^.var_item.initializer, @val) then
+                    sym := symbol_create(arena, SYM_KIND_CONST,
+                        item^.var_item.name, item^.var_item.name_len, item)
+                    sym^.has_const_value := true
+                    sym^.const_value := val
+                    item^.resolved_sym := sym
+                end
+            end
+        end
+    end
+end mt_stamp_local_consts
+
+
+(*
  * Generate code from AST.
  * @param context = context with ast, debug_enabled, and target previous set.
  * @param file_name = name of output file.
@@ -574,27 +837,7 @@ begin
     // context doesn't need to point to out_buffer anymore
     context.out := nil
 
-    // HEADER C output leaves the buffer empty. Do not create that file.
-    // .h and .mh always emit a banner, so those files are still written.
-    if file_name == nil then
-        perror("ERROR: modc.generate_from_ast: output file_name not specified")
-        return_code += 1
-
-    // Only create output if there is something in the buffer.
-    elsif out_buffer.used > 0 then
-        let out_file: pFILE = fopen(file_name, "w")
-        if out_file == nil then
-            perror("ERROR: modc.generate_from_ast: Cannot open out_file")
-            return_code += 1
-        else
-            fputs(out_buffer.data, out_file)
-            fclose(out_file)
-            if not quiet then
-                printf("Code generation complete: %s\n", file_name)
-            end
-        end
-    end
-
+    return_code += write_buffer_file(@out_buffer, file_name, quiet)
     return return_code
 end generate_from_ast
 
@@ -639,8 +882,41 @@ begin
         else
             // defer node_free(ast)     TODO: ??
 
+            if options.write_mt then
+                var context: InitialContext
+                var mt_path: pchar = nil
+                var unit_name: string = nil
+                var unit_len: size_t = 0
+                var mt_buf: DynBuf = {0}
+
+                mt_stamp_local_consts(@arena, ast)
+                unit_name := ast.program_decl.name
+                unit_len := ast.program_decl.name_len
+                context.ast := ast
+                context.debug_enabled := options.debug_enabled
+                context.assert_off := options.assert_off
+                context.dbc_off := options.dbc_off
+                context.header_base := nil
+                context.header_base_len := 0
+                context.source_path := input_file
+                context.out := nil
+                context.target := TARGET_MH
+
+                mt_path := resolve_output_path(input_file, unit_name, unit_len, nil, nil, ".mt")
+                if mt_path == nil then
+                    fprintf(stderr, "ERROR: -T: could not determine .mt path\n")
+                    return_code += 1
+                else
+                    defer free(mt_path)
+                    dynbuf_init(@mt_buf)
+                    defer dynbuf_free(@mt_buf)
+                    mh_export_text(@context, @mt_buf)
+                    return_code += write_buffer_file(@mt_buf, mt_path, options.be_quiet)
+                end
+
             // Any code options passed?
-            if options.generate_c or options.generate_h or options.generate_mh then
+            elsif options.generate_c or options.generate_h or options.generate_mh or
+                    options.check_mt or options.require_mt then
                 var context: InitialContext
                 var c_file: pchar = options.c_output_path
                 var h_file: pchar = options.h_output_path
@@ -650,6 +926,7 @@ begin
                 var mh_auto: pchar = nil
                 var unit_name: string = nil
                 var unit_len: size_t = 0
+                var check_failed: bool = false
                 var header_base: pchar = nil
 
                 // Perform semantic analysis
@@ -695,8 +972,19 @@ begin
                     context.header_base := header_base
                 end
 
+                if options.check_mt or options.require_mt or
+                        ((options.generate_c or options.generate_h or
+                            options.generate_mh) and
+                        mt_template_present(input_file, unit_name, unit_len)) then
+                    if check_mt_file(@context, input_file, unit_name, unit_len,
+                            options.be_quiet) <> 0 then
+                        return_code += 1
+                        check_failed := true
+                    end
+                end
+
                 // Generate C code.
-                if options.generate_c then
+                if not check_failed and options.generate_c then
                     if c_file == nil then
                         fprintf(stderr, "ERROR: could not determine C output path\n")
                         return_code += 1
@@ -707,7 +995,7 @@ begin
                 end
 
                 // Generate HEADER (.h) code.
-                if options.generate_h or options.generate_c then
+                if not check_failed and (options.generate_h or options.generate_c) then
                     if h_file == nil then
                         fprintf(stderr, "ERROR: could not determine header output path\n")
                         return_code += 1
@@ -717,13 +1005,17 @@ begin
                     end
                 end
 
-                if options.generate_mh then
+                if not check_failed and options.generate_mh then
                     if mh_file == nil then
                         fprintf(stderr, "ERROR: could not determine .mh output path\n")
                         return_code += 1
                     else
-                        context.target := TARGET_MH
-                        return_code += generate_from_ast(context, mh_file, options.be_quiet)
+                        var mh_buf: DynBuf = {0}
+
+                        dynbuf_init(@mh_buf)
+                        defer dynbuf_free(@mh_buf)
+                        mh_export_text(@context, @mh_buf)
+                        return_code += write_buffer_file(@mh_buf, mh_file, options.be_quiet)
                     end
                 end
 
@@ -791,6 +1083,9 @@ begin
         if options.h_output_path <> nil then
             printf(", h_output_path = %s", options.h_output_path)
         end
+        printf(", write_mt = %d", options.write_mt)
+        printf(", check_mt = %d", options.check_mt)
+        printf(", require_mt = %d", options.require_mt)
         printf("\n")
     end
 
@@ -801,6 +1096,15 @@ begin
         if countof(args) > 0 then
             fprintf(stderr, "INSTALLED: %s\n", args[0])
         end
+        return 1
+    end
+
+    if options.write_mt and (options.show_ast or options.generate_c or
+        //      options.generate_h or options.generate_mh) then
+        // fprintf(stderr, "ERROR: -T cannot be combined with -a, -C, -H, or -M\n")
+            options.generate_h or options.generate_mh or
+            options.check_mt or options.require_mt) then
+        fprintf(stderr, "ERROR: -T cannot be combined with -a, -C, -H, -M, --check-mt, or --require-mt\n")
         return 1
     end
 

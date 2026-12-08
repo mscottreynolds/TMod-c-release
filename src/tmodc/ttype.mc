@@ -27,10 +27,12 @@ export type TType = struct
 	name_len: 		size_t		// length (safe, no null assumption)
 	is_pointer: 	bool		// future: * syntax
 	is_array: 		bool		// future
+	is_slice:		bool 		// [] and array of T. A written 0 is not a slice.
+	is_incomplete: 	bool 		// [*]. No count. Not a slice. Not a written 0.
 	is_const:		bool		// const variable
 	is_opaque:		bool 		// TYPE ... = opaque / ^opaque (not a layout)
 	// bool		is_floating;	// floating point value.
-	array_size:		size_t		// 0 = open/dynamic, >0 = fixed size.
+	array_size:		size_t		// 0 = slice or written 0. >0 = fixed size.
 	size_expr:		pvoid 		// Node* until semantic folds; nil if open or already numeric	TODO: Change VOID to something else
 	element_type:	^TType		// for arrays and pointers
 	base_type:		^TType		// for EXTENDS support (NULL if none)
@@ -59,6 +61,8 @@ begin
 	t^.name_len 		:= src^.name_len
 	t^.is_pointer 		:= src^.is_pointer
 	t^.is_array			:= src^.is_array
+	t^.is_slice 		:= src^.is_slice
+	t^.is_incomplete 	:= src^.is_incomplete
 	t^.is_const			:= src^.is_const
 	t^.is_opaque 		:= src^.is_opaque
 	t^.array_size 		:= src^.array_size
@@ -237,9 +241,10 @@ begin
 	t^.name_len 		:= name_len
 	t^.is_pointer 		:= false
 	t^.is_array			:= false
+	t^.is_slice 		:= false
 	t^.is_const			:= false
 	t^.is_opaque 		:= false
-	t^.array_size 		:= 0			// 0 means dynamic/open
+	t^.array_size 		:= 0
 	t^.size_expr		:= nil
 	t^.element_type 	:= nil
 	t^.base_type 		:= nil
@@ -269,7 +274,8 @@ begin
 	// memset(t, 0, sizeof(TType))			// important.
 
 	t^.is_array 		:= true
-	t^.array_size 		:= fixed_size	// 0 = open [], >0 = fixed [N]
+	t^.is_slice 		:= false 		// written bound, including 0
+	t^.array_size 		:= fixed_size 	// 0 = zero-length, >0 = fixed [N]
 	t^.size_expr		:= nil
 	t^.element_type 	:= element
 	t^.is_const			:= element ? element^.is_const : false
@@ -279,6 +285,31 @@ begin
 	// t^.is_floating		= element ? element->is_floating : false;
 	return t
 end
+
+
+(**
+ * Open slice. [] and array of T. array_size stays 0.
+ * A written 0 uses type_create_array and leaves is_slice false.
+ *)
+export function type_create_slice(arena: ^Arena, element: ^TType): ^TType
+begin
+	var t: ^TType = type_create_array(arena, element, 0)
+
+	t^.is_slice := true
+	return t
+end type_create_slice
+
+
+(**
+ * Incomplete array. [*] and array[*] of T. No count.
+ *)
+export function type_create_incomplete(arena: ^Arena, element: ^TType): ^TType
+begin
+	var t: ^TType = type_create_array(arena, element, 0)
+
+	t^.is_incomplete := true
+	return t
+end type_create_incomplete
 
 
 (**
@@ -292,6 +323,7 @@ begin
 	// memset(t, 0, sizeof(TType))
 
 	t^.is_array 		:= true
+	t^.is_slice 		:= false
 	t^.array_size 		:= 0
 	t^.size_expr 		:= size_expr
 	t^.element_type 	:= element
@@ -342,6 +374,12 @@ begin
 		if a^.size_expr <> nil or b^.size_expr <> nil then
 			return false
 		end
+		if a^.is_slice <> b^.is_slice then
+			return false
+		end
+		if a^.is_incomplete <> b^.is_incomplete then
+			return false
+		end
 		if a^.array_size <> b^.array_size then
 			return false
 		else
@@ -383,9 +421,13 @@ begin
 
 	if t^.is_array then
 		printf("ARRAY")
-		if t^.size_expr <> nil then
+		if t^.is_slice then
+			printf("[]")
+		elsif t^.is_incomplete then
+			printf("[*]")
+		elsif t^.size_expr <> nil then
 			printf("[...]")
-		elsif t^.array_size > 0 then
+		else
 			printf("[%zu]", t^.array_size)
 		end
 		printf(" OF ")

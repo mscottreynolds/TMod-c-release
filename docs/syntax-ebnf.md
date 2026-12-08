@@ -139,8 +139,21 @@ type-specifier = [ "CONST" ] type-name [ array-suffix ]
 			   | [ "CONST" ] "ARRAY" [ array-suffix ] "OF" type-specifier
 			   | [ "CONST" ] set-type ;   (* Planned: SET OF enum; no array of sets in v1 *)
 
-array-suffix = "[" [ const-expression ] "]"     (* fixed size *)
-             | "[" "]" ;                        (* open array T[] *)
+array-suffix = "[" [ const-expression ] "]"     (* fixed size. A written 0 is a
+                                                   zero-length array, not a slice.
+                                                   .mh writes [0]. 0.28.1.273. *)
+             | "[" "]"                          (* slice T[]. Formal: pointer plus hidden length.
+                                                   Variable with no initializer: one struct
+                                                   (0.28.1.274). A result is that struct
+                                                   (0.28.1.276). A variable actual passes
+                                                   the pointer and the count (0.28.1.278).
+                                                   A field is that struct (0.28.1.283).
+                                                   One nested level is that struct (0.28.1.284).
+                                                   A third level is rejected. §5.4. *)
+             | "[" "*" "]" ;                    (* Incomplete array T[*]. No count (0.28.1.282).
+                                                   A field is a flexible member.
+                                                   An extern variable is T name[].
+                                                   .mh writes [*]. §5.4. *)
     (* .mh type-spec (0.27.1.217, @format 1) writes this suffix on a named
        or opaque leaf: Node[], ^Node[], integer 32[4]. A pointer on the
        array, a nested array, or a const mismatch uses the keyword form
@@ -350,6 +363,8 @@ loop-statement =
    The largest trusted value is 2147483647. *)
 
 assignment-stmt = designator ( ":=" | compound-assignment ) expression ;
+    (* A slice variable's := copies the two-word struct (0.28.1.276).
+       Compound assignment on that variable is an error. §5.4. *)
 
 compound-assignment
     = "*=" | "/=" | "%=" | "+=" | "-=" | "<<=" | ">>=" | "&=" | "|=" ;
@@ -357,7 +372,10 @@ compound-assignment
 call-stmt = ( qualified-method-name | designator ) "(" [ argument-list ] ")" 
 		  { "." identifier "(" [ argument-list ] ")" } ;
 expr-statement = "(" expression ")" ;        		(* explicit discard of results *)
-return-statement = "RETURN" [ expression ] ;    	(* expression required in FUNCTION *)
+return-statement = "RETURN" [ expression ] ;    	(* expression required in FUNCTION.
+                                                   A slice result returns the struct (0.28.1.276).
+                                                   A valued return uses __ret_l only when a
+                                                   reached DEFER will run (0.28.1.277). §5.4, §7.3. *)
 break-statement    = "BREAK" ;
 continue-statement = "CONTINUE" ;
 inc-dec-stmt = "INC" "(" designator [ "," expression ] ")" 
@@ -435,8 +453,14 @@ prefix-op = "NOT" | "!" | "~" | "+" | "-" | "^";
 
 postfix-expression = primary-expression
     { "[" expression "]"
-        (* Planned: "[" expression ".." expression "]". Inclusive slice actual.
-           Language Report §5.4. Not implemented. *)
+        (* Also "[" expression ".." expression "]". Inclusive slice actual.
+           On := and return the range is a slice value (0.28.1.279).
+           "[" expression "]" on a slice variable is s.ptr[i] (0.28.1.280).
+           const array[] of T freezes the pointer and the count (0.28.1.281).
+           "[" "]" is s[], the stored pointer, on a bare slice (0.28.1.275).
+           A field array[] uses the same spellings (0.28.1.283).
+           One nested level uses .ptr (0.28.1.284).
+           Language Report §5.4. *)
     | "(" [ argument-list ] ")"		(* free call, or field+call => instance method *)
     | "." identifier                (* field; next "(" may form instance call *)
     | "^"
@@ -459,7 +483,7 @@ primary-expression = identifier
     | countof-expression
     | type-qualified-call ;
 
-range-expression = additive-expression ".." additive-expression ; (* inclusive. Free form and case labels stay unparsed. The locked use is the bracket slice, §5.4. *)
+range-expression = additive-expression ".." additive-expression ; (* inclusive. Free form and case labels stay unparsed. The bracket slice is implemented, §5.4. *)
 
 array-literal = "{" [ expression { "," expression } ] [","] "}" ;
 

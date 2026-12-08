@@ -56,6 +56,9 @@ import CodegenContext, codegen_common_proc_or_func, ctx_push, codegen_common_exp
     codegen_common_import, codegen_type_is_open_slice, codegen_decl_opens_type_order,
     codegen_type_in_file, codegen_const_is_value, codegen_emit_type_preamble,
     codegen_type_order_skip, codegen_type_order_after_type, codegen_type_order_check,
+    codegen_stmt_range_decls, codegen_unit_has_range, codegen_emit_range_helper,
+    codegen_emit_slice_typedefs, codegen_slice_value_item, codegen_emit_slice_type_name,
+    codegen_try_emit_slice_pack,
     from tmodc.codegen.codegen_common
 import codegen_dbc_emit_invariants, codegen_dbc_emit_ensures_to_func,
     codegen_dbc_emit_invariants_to_loop, codegen_dbc_emit_requires, 
@@ -761,6 +764,51 @@ begin
 end codegen_c_emit_defers_to_loop
 
 
+(*
+ * True when this RETURN will run a DEFER.
+ * Same walk and stop as codegen_c_emit_defers_to_func.
+ * The return temporary exists only then.
+ *)
+function codegen_c_return_has_defer(ctx: CodegenContext): bool
+begin
+    var current: CodegenContext = ctx
+    var target_func: const ^TNode = ctx.enclosing_func
+
+    while current.parent_ctx <> nil do
+        if current.parent_node <> nil and current.parent_node.kind == NODE_BLOCK then
+            if codegen_c_block_has_reached_defer(current.parent_node, current.stmt_index) then
+                return true
+            end
+        end
+
+        if current.enclosing_func <> nil and current.parent_node == target_func then
+            break
+        end
+
+        current := current.parent_ctx^
+    end
+    return false
+end codegen_c_return_has_defer
+
+
+procedure codegen_c_emit_return_expr(n: const ^TNode, ctx: CodegenContext)
+begin
+    var ret_type: const ^TType = nil
+
+    if n == nil then
+        return
+    end
+    if ctx.enclosing_func <> nil then
+        ret_type := ctx.enclosing_func.func_decl.return_type
+    elsif ctx.ast <> nil and ctx.ast.kind == NODE_PROGRAM then
+        ret_type := ctx.ast.program_decl.return_type
+    end
+    if not codegen_try_emit_slice_pack(n.ret.expr, ret_type, ctx) then
+        codegen_common_expr(n.ret.expr, ctx)
+    end
+end codegen_c_emit_return_expr
+
+
 (**
  * Emit RETURN statement with proper DEFER cleanup.
  * Grammar: "RETURN" [ expression ]
@@ -774,43 +822,46 @@ begin
     codegen_dbc_emit_ensures_to_func(ctx)
 
     if n.ret.expr <> nil then
-        // Evaluate return expression into a temporary first
-        // (prevents defer from modifying the return value or
-        // free resources the expression depends on).
-        var line: int = n.token.line
-        var ret_type: ^TType = nil
-        var buf: array[32] of char
+        // Capture only when a reached DEFER will run. The temporary
+        // keeps the value stable across that cleanup.
+        if codegen_c_return_has_defer(ctx) then
+            var line: int = n.token.line
+            var ret_type: ^TType = nil
+            var buf: array[32] of char
 
-        dynbuf_append(ctx.out, "/* return value captured before defers */\n")
+            dynbuf_append(ctx.out, "/* return value captured before defers */\n")
 
-        emit_indent(ctx.out, ctx.indent)
+            emit_indent(ctx.out, ctx.indent)
 
-        // Emit the correct return type for the temporary
-        if ctx.enclosing_func <> nil then
-            ret_type := ctx.enclosing_func.func_decl.return_type
-        elsif ctx.ast <> nil and ctx.ast.kind == NODE_PROGRAM then
-            ret_type := ctx.ast.program_decl.return_type
+            if ctx.enclosing_func <> nil then
+                ret_type := ctx.enclosing_func.func_decl.return_type
+            elsif ctx.ast <> nil and ctx.ast.kind == NODE_PROGRAM then
+                ret_type := ctx.ast.program_decl.return_type
+            end
+            emit_return_type(ctx.out, ret_type)
+
+            dynbuf_append_char(ctx.out, ' ')
+            dynbuf_append(ctx.out, "__ret_l")
+
+            snprintf(buf, sizeof(buf), "%d", line)
+            dynbuf_append(ctx.out, buf)
+
+            dynbuf_append(ctx.out, " = ")
+            codegen_c_emit_return_expr(n, ctx)
+            dynbuf_append(ctx.out, ";\n")
+
+            codegen_c_emit_defers_to_func(ctx)
+
+            emit_indent(ctx.out, ctx.indent)
+            dynbuf_append(ctx.out, "return __ret_l")
+            dynbuf_append(ctx.out, buf)
+            dynbuf_append(ctx.out, ";\n")
+        else
+            emit_indent(ctx.out, ctx.indent)
+            dynbuf_append(ctx.out, "return ")
+            codegen_c_emit_return_expr(n, ctx)
+            dynbuf_append(ctx.out, ";\n")
         end
-        emit_return_type(ctx.out, ret_type)
-
-        dynbuf_append_char(ctx.out, ' ')
-        dynbuf_append(ctx.out, "__ret_l")
-
-        snprintf(buf, sizeof(buf), "%d", line)
-        dynbuf_append(ctx.out, buf)
-
-        dynbuf_append(ctx.out, " = ")
-        codegen_common_expr(n.ret.expr, ctx)
-        dynbuf_append(ctx.out, ";\n")
-
-        // Now run any pending defers
-        codegen_c_emit_defers_to_func(ctx)
-
-        // Finally return the captured value
-        emit_indent(ctx.out, ctx.indent)
-        dynbuf_append(ctx.out, "return __ret_l")
-        dynbuf_append(ctx.out, buf)                 // reuse previous buf line
-        dynbuf_append(ctx.out, ";\n")
     else
         // Plain return with no value
         codegen_c_emit_defers_to_func(ctx)
@@ -981,6 +1032,7 @@ begin
         return
     end
 
+    codegen_stmt_range_decls(n, ctx)
     emit_indent(ctx.out, ctx.indent)
 
     switch n.kind of
@@ -1069,7 +1121,14 @@ begin
                 end
 
                 if n.kind == NODE_LET_DECL then
-                    if  item.var_item.item_type <> nil and
+                    if codegen_slice_value_item(item) then
+                        codegen_emit_slice_type_name(ctx.out, item.var_item.item_type)
+                        dynbuf_append_char(ctx.out, ' ')
+                        emit_let_binding_name(ctx.out,
+                            item.var_item.name,
+                            item.var_item.name_len,
+                            item)
+                    elsif  item.var_item.item_type <> nil and
                         item.var_item.item_type.is_array and
                         item.var_item.item_type.element_type <> nil and
                     not item.var_item.item_type.is_pointer then
@@ -1669,6 +1728,11 @@ begin
         dynbuf_appendn(ctx.out, n.program_decl.name, n.program_decl.name_len)
     end
     dynbuf_append(ctx.out, ".h\"\n\n")
+
+    if codegen_unit_has_range(n) then
+        codegen_emit_range_helper(ctx)
+    end
+    codegen_emit_slice_typedefs(n, ctx, false)
 
     // Does it make sense to have the module prototype between imports and
     // declarations? Assuming there are any?

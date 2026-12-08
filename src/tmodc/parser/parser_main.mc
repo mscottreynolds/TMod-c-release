@@ -12,7 +12,7 @@ module tmodc.parser.parser_main()
 import 
     TLexer, TToken, TokenKind, TLexer::next, TLexer::init, TOK_COMMENT_SINGLE, TOK_COMMENT_MULTI,
     TOK_COMMENT_PASCAL, TOK_COMMENT, TOK_DOC_COMMENT, TOK_SEMICOLON, TOK_NEWLINE,
-    TOK_COLON_EQ, TOK_MUL_EQ, TOK_DIV_EQ, TOK_MOD_EQ, TOK_ADD_EQ, TOK_SUB_EQ,
+    TOK_COLON_EQ, TOK_MUL_EQ, TOK_DIV_EQ, TOK_MOD_EQ, TOK_ADD_EQ, TOK_SUB_EQ, TOK_MUL,
     TOK_LSHIFT_EQ, TOK_RSHIFT_EQ, TOK_AND_EQ, TOK_OR_EQ, TOK_BITWISE_NOT_EQ, TOK_EOF,
     TToken::print, TokenKind::to_string, TOK_LPAREN, TOK_RPAREN, TOK_KEYWORD_CONST, TOK_CARET,
     TOK_KEYWORD_POINTER, TOK_KEYWORD_TO, TOK_KEYWORD_ARRAY, TOK_LBRACKET, TOK_NUMBER,
@@ -37,7 +37,7 @@ import
     from tmodc.dynbuf
 import 
     pTType, type_create_array, type_create_array_expr, type_create_opaque,
-    type_create_named, type_is_width_base, type_width_allowed,
+    type_create_named, type_create_slice, type_create_incomplete, type_is_width_base, type_width_allowed,
     from tmodc.ttype
 import 
     utils_parse_integer_literal 
@@ -89,7 +89,9 @@ begin
 
     if p.match(TOK_KEYWORD_ARRAY) then
         if p.match(TOK_LBRACKET) then
-            if p.check(TOK_NUMBER) then
+            if p.match(TOK_MUL) then
+                ;
+            elsif p.check(TOK_NUMBER) then
                 p.advance()
             end
             (p.match(TOK_RBRACKET))
@@ -509,7 +511,11 @@ begin
     var fixed_size: size_t = 0
 
     if p.match(TOK_RBRACKET) then
-        return type_create_array(p.arena, element, 0)
+        return type_create_slice(p.arena, element)
+    end
+    if p.match(TOK_MUL) then
+        p.consume(TOK_RBRACKET, "TParser::parse_array_type_after_lbracket: expected ']' after '*'")
+        return type_create_incomplete(p.arena, element)
     end
 
     bound_ := p.parse_const_expression()
@@ -579,11 +585,15 @@ begin
         var bound_: pNode = nil
         var had_brackets: bool = false
         var open_brackets: bool = false
+        var incomplete: bool = false
 
         if p.match(TOK_LBRACKET) then
             had_brackets := true
             if p.match(TOK_RBRACKET) then
                 open_brackets := true
+            elsif p.match(TOK_MUL) then
+                p.consume(TOK_RBRACKET, "TParser::parse_return_type_ex: expected ']' after '*'")
+                incomplete := true
             else
                 bound_ := p.parse_const_expression()
                 if bound_ == nil then
@@ -596,8 +606,10 @@ begin
         p.consume(TOK_KEYWORD_OF, "TParser::parse_return_type_ex: expected 'OF' after array[...]")
         element := p.parse_return_type_ex(false)
 
-        if not had_brackets or open_brackets then
-            arr := type_create_array(p.arena, element, 0)
+        if incomplete then
+            arr := type_create_incomplete(p.arena, element)
+        elsif not had_brackets or open_brackets then
+            arr := type_create_slice(p.arena, element)
         elsif bound_^.kind == NODE_LITERAL and bound_^.token.kind == TOK_NUMBER then
             arr := type_create_array(p.arena, element, 
                 utils_parse_integer_literal(bound_^.token.start, bound_^.token.length) as size_t)

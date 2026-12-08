@@ -33,6 +33,7 @@ import TOK_QUESTION, TOK_COLON, TOK_KEYWORD_OR, TOK_KEYWORD_AND, TOK_EQ_EQ, TOK_
 	TOK_KEYWORD_NOT, TOK_BITWISE_NOT, TOK_AT, TOK_KEYWORD_CAST, TOK_KEYWORD_AS,
 	TOK_EOF, TOK_LBRACKET, TOK_RBRACKET, TOK_DOT, TOK_COLON_COLON, TOK_STRING,
 	TOK_NUMBER, TOK_REAL, TOK_CHAR, TOK_LBRACE, TOK_RBRACE, TToken, TokenKind, TOK_KEYWORD_COUNTOF,
+	TOK_DOT_DOT,
 	from tmodc.lexer.Lexer
 
 
@@ -982,26 +983,47 @@ end parse_array_literal
 
 
 (**
- * Parse array indexing: left [ index ]
+ * Parse array indexing: left [ index ], left [], or left [ start .. end ].
+ * Empty brackets are the stored pointer. The range is only legal as a slice actual.
  *)
 export function parse_array_index(p: pParser, left: pNode): pNode
 begin
 	var bracket: TToken = p^.current 		// the '['
 	var index_expr: pNode = nil
+	var range_end: pNode = nil
 	var n: pNode = nil
 
 	advance(p)
 
-	index_expr := TParser::parse_expr(p^)
-	if index_expr == nil then
-		error_at(p, "parse_array_index: expected index expression inside []", true)
+	// index_expr := TParser::parse_expr(p^)
+	// if index_expr == nil then
+	// 	error_at(p, "parse_array_index: expected index expression inside []", true)
+	// end
+
+	// if match(p, TOK_DOT_DOT) then
+	// 	range_end := TParser::parse_expr(p^)
+	// 	if range_end == nil then
+	// 		error_at(p, "parse_array_index: expected end expression after '..'", true)
+	if not check(p, TOK_RBRACKET) then
+		index_expr := TParser::parse_expr(p^)
+		if index_expr == nil then
+			error_at(p, "parse_array_index: expected index expression inside []", true)
+		end
+
+		if match(p, TOK_DOT_DOT) then
+			range_end := TParser::parse_expr(p^)
+			if range_end == nil then
+				error_at(p, "parse_array_index: expected end expression after '..'", true)
+			end	
+		end
 	end
 
 	consume(p, TOK_RBRACKET, "parse_array_index: expected ']' after array index")
 
 	n := node_create(p^.arena, NODE_ARRAY_INDEX, bracket)
-	n^.array_index.array_ 	:= left
-	n^.array_index.index 	:= index_expr
+	n^.array_index.array_ 		:= left
+	n^.array_index.index 		:= index_expr
+	n^.array_index.range_end 	:= range_end
 
 	return n
 end parse_array_index
