@@ -115,7 +115,7 @@ type-expression = type-specifier
     | struct-type
     | union-type
     | enum-type
-    | set-type                  (* Planned: SET OF enum; see language-report §5 *)
+    | set-type                  (* SET OF enum in this unit. 0.29.1.286. §5. *)
     | method-type
     | opaque-type-expression
     | qualident "<" type-specifier { "," type-specifier } ">" ; (* future generics *)
@@ -137,7 +137,7 @@ type-specifier = [ "CONST" ] type-name [ array-suffix ]
 			   | [ "CONST" ] ( "^" | "POINTER" "TO" ) "OPAQUE" [ array-suffix ]
 			   | [ "CONST" ] ( "^" | "POINTER" "TO" ) "ARRAY" [ array-suffix ] "OF" type-specifier
 			   | [ "CONST" ] "ARRAY" [ array-suffix ] "OF" type-specifier
-			   | [ "CONST" ] set-type ;   (* Planned: SET OF enum; no array of sets in v1 *)
+			   | [ "CONST" ] set-type ;   (* SET OF enum. No ^set and no array of a set. 0.29.1.286. *)
 
 array-suffix = "[" [ const-expression ] "]"     (* fixed size. A written 0 is a
                                                    zero-length array, not a slice.
@@ -191,7 +191,10 @@ enum-type = "ENUM" [ "OF" ] [ EOS ]
 
 enum-decl  = identifier [ "=" const-expression ] ;
 
-(* Planned (not parsed yet). E is an enum type; members in 0 .. 63. *)
+(* E is an enum whose members are distinct and in 0 .. 63. 0.29.1.286.
+   The body is in this unit, or it is imported from a .mh whose member
+   lines carry the owner and the value (0.29.1.293).
+   The .mh spelling of the set is "set of" Name (0.29.1.292). *)
 set-type = "SET" "OF" type-identifier ;
 
 method-type = ( "PROCEDURE" | "FUNCTION" ) formal-parameters ;
@@ -423,19 +426,21 @@ logical-or-expression = logical-and-expression { "OR" logical-and-expression } ;
 logical-and-expression = equality-expression { "AND" equality-expression } ;
 
 equality-expression = relational-expression { equality-op relational-expression } ;
-equality-op = "==" | "!=" | "<>" ;          (* "<>" is the same as "!=" *)
+equality-op = "==" | "!=" | "<>" ;          (* "<>" is the same as "!=". On a set, both sides are that set (0.29.1.290). A brace takes the other operand's set type. *)
 
 relational-expression = shift-expression { relational-op shift-expression } ;
-relational-op = "<" | ">" | "<=" | ">=" | "IN" ;  (* IN: Planned SET OF membership; not a type guard *)
+relational-op = "<" | ">" | "<=" | ">=" | "IN" ;  (* IN: SET OF membership (0.29.1.291). Not a type guard. FOR does not read IN. *)
 
 shift-expression = additive-expression { shift-op additive-expression } ;
 shift-op = "<<" | ">>" ;
 
 additive-expression = multiplicative-expression { additive-op multiplicative-expression } ;
 additive-op = "+" | "-" | "|"  | "XOR";
+    (* On a set, "+" is union and "-" is difference (0.29.1.291). "|" is not a set operator. *)
 
 multiplicative-expression = power-expression { mult-op power-expression } ;
 mult-op = "*" | "/" | "%" | "&" | "DIV" | "MOD" ;
+    (* On a set, "*" is intersection (0.29.1.291). "&" is not a set operator. *)
 
 power-expression = unary-expression 
     | unary-expression "**" power-expression; (* right-associative *)
@@ -488,7 +493,10 @@ range-expression = additive-expression ".." additive-expression ; (* inclusive. 
 array-literal = "{" [ expression { "," expression } ] [","] "}" ;
 
     (* No target and one element type: array[N] of T. Language Report §6.3.
-       A written target stays that type. Also the Planned set constructor. *)
+       A written target stays that type. A written set type makes this the
+       set constructor (0.29.1.289). A brace beside ==, !=, +, *, or - takes
+       the other operand's set type (0.29.1.290, 0.29.1.291). A brace with no
+       set type stays the array. *)
 
 literal = integer-literal | real-literal | char-literal | string-literal
     | "TRUE" | "FALSE" | "NIL" ;

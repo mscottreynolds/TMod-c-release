@@ -1,6 +1,6 @@
 # Makefile for Mod-c, a C, Pascal, Modula-2, Oberon inspired compiler.
 
-VERSION 	:= 0.28.1
+VERSION 	:= 0.29.1
 
 BIN_DIR   	= bin
 SRC_DIR   	= src
@@ -44,8 +44,10 @@ ifeq ($(findstring clang,$(CC)),clang)
 CC_FAMILY := clang
 else ifeq ($(findstring tcc,$(CC)),tcc)
 CC_FAMILY := tcc
-else
+else ifeq ($(findstring gcc,$(CC)),gcc)
 CC_FAMILY := gcc
+else
+CC_FAMILY := default
 endif
 
 CFLAGS_INCLUDES = $(addprefix -I,$(SRC_HEADER_DIRS)) -I$(INCLUDE_DIR) -I$(LIB_DIR)
@@ -65,13 +67,20 @@ CFLAGS = -std=c11 -pedantic-errors -Wall -Wextra -Wconversion -O2 \
 	-Wstrict-overflow=4 $(CFLAGS_INCLUDES)
 #	-Wswitch-enum
 DEBUG_FLAGS = -g -O0 -fsanitize=address
-else
-# gcc (default)
+else ifeq ($(CC_FAMILY),gcc)
+# gcc
 CFLAGS = -std=c11 -pedantic-errors -Wall -Wextra -Wconversion -O2 \
 	-Wpointer-arith -Wwrite-strings -Wcast-qual -Wcast-align=strict \
 	-Wstrict-overflow=4 $(CFLAGS_INCLUDES)
 # 	-Wswitch-enum
 DEBUG_FLAGS = -g -O0 -fsanitize=address
+else
+# default
+CFLAGS = -std=c11 -pedantic-errors -Wall -Wextra -Wconversion -O2 \
+	-Wpointer-arith -Wwrite-strings -Wcast-qual \
+	-Wstrict-overflow=4 $(CFLAGS_INCLUDES)
+# 	-Wswitch-enum
+DEBUG_FLAGS = -g -O0
 endif
 
 # All matching type 1 test source files.

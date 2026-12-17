@@ -18,7 +18,7 @@ begin
 	return countof(s)
 end
 
-function show_alias(s:OpenChar): integer
+function show_alias(s: OpenChar): integer
 begin
 	return countof(s)
 end

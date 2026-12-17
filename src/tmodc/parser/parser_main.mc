@@ -17,8 +17,8 @@ import
     TToken::print, TokenKind::to_string, TOK_LPAREN, TOK_RPAREN, TOK_KEYWORD_CONST, TOK_CARET,
     TOK_KEYWORD_POINTER, TOK_KEYWORD_TO, TOK_KEYWORD_ARRAY, TOK_LBRACKET, TOK_NUMBER,
     TOK_RBRACKET, TOK_KEYWORD_OF, TOK_IDENT, TOK_KEYWORD_PACKED, TOK_KEYWORD_STRUCT,
-    TOK_KEYWORD_END, TOK_KEYWORD_PROCEDURE, TOK_KEYWORD_FUNCTION, TOK_COLON, TOK_KEYWORD_BEGIN,
-    TOK_COLON_COLON, TOK_KEYWORD_EXPORT, TOK_KEYWORD_EXTERN, TOK_KEYWORD_STATIC, 
+    TOK_KEYWORD_END, TOK_KEYWORD_PROCEDURE, TOK_KEYWORD_FUNCTION, TOK_KEYWORD_SET, TOK_COLON, 
+    TOK_KEYWORD_BEGIN, TOK_COLON_COLON, TOK_KEYWORD_EXPORT, TOK_KEYWORD_EXTERN, TOK_KEYWORD_STATIC,
     TOK_KEYWORD_RECURSIVE, TOK_KEYWORD_TYPE, TOK_EQ, TOK_COMMA, TOK_KEYWORD_IMPORT,
     TOK_KEYWORD_VAR, TOK_KEYWORD_LET, TOK_KEYWORD_OPAQUE, TOK_DOT, TOK_KEYWORD_REQUIRE,
     TOK_PREPROCESSOR, TOK_KEYWORD_ENSURE, TOK_KEYWORD_UNTIL, TOK_KEYWORD_ELSIF,
@@ -36,7 +36,7 @@ import
     DynBuf, pDynBuf 
     from tmodc.dynbuf
 import 
-    pTType, type_create_array, type_create_array_expr, type_create_opaque,
+    pTType, type_create_array, type_create_array_expr, type_create_opaque, type_create_set,
     type_create_named, type_create_slice, type_create_incomplete, type_is_width_base, type_width_allowed,
     from tmodc.ttype
 import 
@@ -577,6 +577,44 @@ begin
         is_pointer := true
     end
 
+    if p.match(TOK_KEYWORD_SET) then
+        if is_pointer then
+            p.error_at("TParser::parse_return_type_ex: a set type is not a pointer", true)
+        end
+        p.consume(TOK_KEYWORD_OF, "TParser::parse_return_type_ex: expected 'OF' after SET")
+        if p.current.kind <> TOK_IDENT then
+            p.error_at("TParser::parse_return_type_ex: expected type name after SET OF", true)
+        end
+        begin
+            var start: const ^char = p.current.start
+            var length: size_t = p.current.length
+            p.advance()
+            if p.check(TOK_DOT) then
+                while p.match(TOK_DOT) do
+                    if p.current.kind <> TOK_IDENT then
+                        p.error_at("TParser::parse_return_type_ex: expected identifier after '.'", true)
+                    end
+                    length := (p.current.start + p.current.length - start) as size_t
+                    p.advance()
+                end
+            else
+                while p.current.kind == TOK_IDENT do
+                    length := (p.current.start + p.current.length - start) as size_t
+                    p.advance()
+                end
+            end
+            if p.check(TOK_NUMBER) then
+                p.error_at("TParser::parse_return_type_ex: set base is a type name", true)
+            end
+            element := type_create_set(p.arena, type_create_named(p.arena, start, length))
+            element^.is_const := is_const
+        end
+        if p.check(TOK_LBRACKET) then
+            p.error_at("TParser::parse_return_type_ex: array of a set is not implemented", true)
+        end
+        return element
+    end
+
     is_array_keyword := p.match(TOK_KEYWORD_ARRAY)
 
     if is_array_keyword then
@@ -605,6 +643,9 @@ begin
 
         p.consume(TOK_KEYWORD_OF, "TParser::parse_return_type_ex: expected 'OF' after array[...]")
         element := p.parse_return_type_ex(false)
+        if element <> nil and element^.is_set then
+            p.error_at("TParser::parse_return_type_ex: array of a set is not implemented", true)
+        end
 
         if incomplete then
             arr := type_create_incomplete(p.arena, element)
@@ -668,7 +709,7 @@ begin
                 inc(i)
             end
             if p.current.length > 1 and p.current.start[0] == '0' then
-                p.error_at("TParser::parse_return_type_ex: widht must be a decimal integer", true)
+                p.error_at("TParser::parse_return_type_ex: width must be a decimal integer", true)
             end
 
             w := utils_parse_integer_literal(p.current.start, p.current.length) as integer
@@ -727,7 +768,7 @@ begin
 
     if p.match(TOK_COLON_COLON) then
         if p.current.kind <> TOK_IDENT then
-            p.error_at("TParser::parse_optional_end_tag: expected identifer after '::'", true)
+            p.error_at("TParser::parse_optional_end_tag: expected identifier after '::'", true)
         end
         p.advance()     // method / member name
     end
@@ -1156,7 +1197,7 @@ begin
 
             // field access
             if p.current.kind <> TOK_IDENT then
-                p.error_at("TParser::parse_designator: expected identifer after '.'", true)
+                p.error_at("TParser::parse_designator: expected identifier after '.'", true)
             end
 
             let field_tok: TToken = p.current
@@ -1340,7 +1381,7 @@ begin
 
     p.consume(TOK_KEYWORD_END, "TParser::parse_block: expected END")
 
-    // Optional identifer after END
+    // Optional identifier after END
     p.parse_optional_end_tag()
 
     if not p.matchEOS() then

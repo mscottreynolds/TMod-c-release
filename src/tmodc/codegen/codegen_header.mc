@@ -229,7 +229,7 @@ begin
 	dynbuf_append_char(ctx.out, '\n')
 	dynbuf_append(ctx.out, " * ===================================== */\n\n")
 
-	// Guard uses the header filename stem. A single-identifer file keeps the unit name.
+	// Guard uses the header filename stem. A single-identifier file keeps the unit name.
 	guard_base := n^.program_decl.name
 	guard_len := n^.program_decl.name_len
 	if ctx.header_base <> nil and ctx.header_base_len > 0 then

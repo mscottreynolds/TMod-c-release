@@ -281,7 +281,7 @@ end
 
 Quoted `FROM "stdio.h"` does **not** parse the C header. The item list is the programmer’s claim that C will provide those names after the include.
 
-**`.mh` export lines** (`modc-mh/1`, `@format 1`): one physical line per export. Signatures, field lists, method-type RHS, width tails (`integer 32`), and **alias RHS** (`export type integer complete integer 64`) are described in §3.2 of earlier revisions and in `CURRENT.md`. An array type-spec uses the same suffix as source (`Node[]`, `^Node[]`, `integer 32[4]`) or the keyword form (`^array[] of Node`, `array[] of integer[4]`) when a suffix would not round-trip (**0.27.1.217**). A line with no array suffix still parses. An anonymous nested union inside that field list is `union (a: Arm, b: integer)` (**0.27.4.228**). The word `union` followed by `:` is a field name. An older compiler rejects a line that contains `union (`. Parent fields on `EXTENDS` require the parent type imported. Field call-through requires importing the method type as well as the struct. A pointer field peels only when the struct that declares it is imported (§5.3).
+**`.mh` export lines** (`modc-mh/1`, `@format 1`): one physical line per export. Signatures, field lists, method-type RHS, width tails (`integer 32`), and **alias RHS** (`export type integer complete integer 64`) are described in §3.2 of earlier revisions and in `CURRENT.md`. An array type-spec uses the same suffix as source (`Node[]`, `^Node[]`, `integer 32[4]`) or the keyword form (`^array[] of Node`, `array[] of integer[4]`) when a suffix would not round-trip (**0.27.1.217**). A set type-spec is `set of Name` (**0.29.1.292**). An exported set is `export type NodeKindSet complete set of Name`. A field or a formal written that way uses the same spelling. A named alias stays the name. An exported set const is `export const LOOP_KINDS complete set of Name`, with no mask integer. An exported enumerator is `export const NODE_FOR complete NodeKind 0` (**0.29.1.293**). A line with no owner still parses. A line with no array suffix still parses. An anonymous nested union inside that field list is `union (a: Arm, b: integer)` (**0.27.4.228**). The word `union` followed by `:` is a field name. An older compiler rejects a line that contains `union (`. Parent fields on `EXTENDS` require the parent type imported. Field call-through requires importing the method type as well as the struct. A pointer field peels only when the struct that declares it is imported (§5.3).
 
 **Example** (generated `.mh` line, not source):
 
@@ -478,7 +478,7 @@ n + 1                            /* n names an object */
 f()                              /* function call */
 ```
 
-A declaration `CONST` whose value folds to an integer is that integer. It is in the first group. Naming it does not read an object, and generated C emits no declaration for it. An exported folded integer is an optional integer after `complete` on the `.mh` line (`export const Limit complete 256`). A line with no integer still parses. The `.h` does not declare a C object. A client folds the imported integer the same way. A value that does not fold still lowers to a `static const` object, which is the second group. A folded integer named in a brace list is the integer when that name is already in scope. A bare name that is not yet in scope keeps its source spelling. An enumeration constant stays its C name. A character literal folds to the host int (**0.27.10.267**). `const C = 'a'` emits `97` and has no C object. `'\n'` is 10. `'\x41'` and `'\101'` are 65. A byte in 128..255 is sign-extended, so `'\xff'` is -1. An octal value above 255 is masked to eight bits, so `'\400'` is 0. Named escapes are the C set. Any other `\q` is `q`. Hex is `\x` and two digits. `'a' + 1` folds when the declaration writes `integer`. That initializer has no inferred type. Unary minus keeps `char`, so `const NEG = -'a'` infers `char` and folds to -97. An export is the integer after `complete`. A `DEFINE` (§4.1.1) whose replacement list is an integer constant is in the first group after preprocessing.
+A declaration `CONST` whose value folds to an integer is that integer. It is in the first group. Naming it does not read an object, and generated C emits no declaration for it. An exported folded integer is an optional integer after `complete` on the `.mh` line (`export const Limit complete 256`). A line with no integer still parses. An exported set const is `export const LOOP_KINDS complete set of NodeKind` (**0.29.1.292**). The line carries the type and no mask integer. The mask stays in the `.h`. The `.h` does not declare a C object. A client folds the imported integer the same way. A value that does not fold still lowers to a `static const` object, which is the second group. A folded integer named in a brace list is the integer when that name is already in scope. A bare name that is not yet in scope keeps its source spelling. An enumeration constant stays its C name. A character literal folds to the host int (**0.27.10.267**). `const C = 'a'` emits `97` and has no C object. `'\n'` is 10. `'\x41'` and `'\101'` are 65. A byte in 128..255 is sign-extended, so `'\xff'` is -1. An octal value above 255 is masked to eight bits, so `'\400'` is 0. Named escapes are the C set. Any other `\q` is `q`. Hex is `\x` and two digits. `'a' + 1` folds when the declaration writes `integer`. That initializer has no inferred type. Unary minus keeps `char`, so `const NEG = -'a'` infers `char` and folds to -97. An export is the integer after `complete`. A `DEFINE` (§4.1.1) whose replacement list is an integer constant is in the first group after preprocessing.
 
 ### 4.3 Grouped trailing types
 
@@ -660,6 +660,12 @@ var buf: array[N] of char
 
 Open / suffix forms (`T[]`, `integer[8]`) follow the syntax document.
 
+**Initializer (0.29.1.287).** A fixed array may be initialized with a shorter brace list. The list is emitted as a C initializer, and C zero-fills the tail. More elements than the bound is `semantic_check_array_initializer: brace initializer has N items; the array has M`. A nested array is checked the same way. Parentheses around the list do not change the check. A brace list of character values is not a string, so it does not grow a null.
+
+A string literal may initialize a fixed `array[N] of char`. The length is the number of characters. The quotes are not counted. One escape is one character. The literal includes its trailing null, and `N` must have room for that null. `array[11] of char = "Hello Mod-C"` does not fit. `array[12] of char = "Hello Mod-C"` holds the characters and the null. A shorter literal is copied with the null, and the rest of the array is set to zero. The error is `semantic_check_array_initializer: string initializer has N characters plus the trailing null; the array has M`. A slice is not this rule. Its length is the element count, and it is not required to end in a null.
+
+A local array whose initializer is neither a brace list nor a string still copies `sizeof` of the destination. That is how a ternary of brace lists is filled. A `const` or file-scope array that is not a brace list stays `codegen_c: a const or static array initializer must be a brace list`.
+
 #### Slice formals *Implemented (0.27.1.219)*
 
 An open-array formal is a **slice**. `s: char[]`, `s: array[] of char`, and a one-step alias (`type Buf = char[]`, then `s: Buf`) are the same formal. `^char[]` is an array of pointers and is a slice too. The source parameter list has no length argument. Generated C keeps the pointer and inserts an **`integer`** element count immediately after it. The C name is `{name}_length`. It is not a TMod-c identifier. If a parameter already has that spelling, that is a semantic error. `countof(s)` reads that word.
@@ -786,33 +792,44 @@ var c: Color = Green
 
 Members are integer constants. Duplicate members are an error. Cross-module import uses `export enum` in `.mh`.
 
-#### Sets of enumerations *Planned (not 0.26.x)*
+#### Sets of enumerations *Implemented (0.29.1.285–293).*
 
-A **set** is a bit vector over a small enum, not a hash table. `SET OF E` is legal only when `E` is an enumeration whose members are distinct constants in **0 .. 63**. The value is one machine word (`cardinal 64`). Julia/Python-style `Set` of arbitrary values is not this type.
+A **set** is a bit vector over a small enum, not a hash table. `SET OF E` is legal when `E` is an enumeration whose members are distinct constants in **0 .. 63**. The body is written in this unit, or it is imported from a `.mh` whose member lines carry the owner and the value (**0.29.1.293**). The value is one `uint64_t`. A named alias is `typedef uint64_t Name`. Julia/Python-style `Set` of arbitrary values is not this type. `SET` is a keyword (**0.29.1.285**). The lexer matches it in either case.
 
 ```mod-c
-type NodeKindSet = set of NodeKind
-
-const LOOP_KINDS: NodeKindSet =
-	{ NODE_FOR, NODE_WHILE, NODE_REPEAT_UNTIL, NODE_LOOP }
-
-if new_parent^.kind in LOOP_KINDS then
-	child.enclosing_loop := new_parent
+type NodeKind = enum
+	NODE_FOR,
+	NODE_WHILE
 end
 
-s := s + { NODE_FOR }     (* include *)
-s := s - { NODE_FOR }     (* exclude *)
+type NodeKindSet = set of NodeKind
+
+const LOOP_KINDS: NodeKindSet = { NODE_FOR, NODE_WHILE }
+var s: NodeKindSet = {}
+s := { NODE_FOR }
+assert LOOP_KINDS == { NODE_FOR, NODE_WHILE }
+assert LOOP_KINDS != {}
+s := s + { NODE_FOR }
+assert NODE_FOR IN s
 ```
 
-`(* C: typedef uint64_t NodeKindSet;` then `(s & (1ULL << x)) != 0`, union `|`, intersection `&`, difference `& ~`. `*)`
+`(* C: typedef uint64_t NodeKindSet; static const NodeKindSet LOOP_KINDS = ((1ULL << NODE_FOR) | (1ULL << NODE_WHILE)); NodeKindSet s = 0; s = (1ULL << NODE_FOR); *)`
 
-- Constructor `{ a, b, … }` is the same braces as an array literal. The written target decides set or array. A brace list with no target is the array rule in §6.3. Empty `{}` requires a type ascription.
-- `x IN s` — membership; `x` has type `E`, `s` has type `SET OF E`.
-- `s + t` union, `s * t` intersection, `s - t` difference; `==` / `!=`. Do not overload `|` / `&` on sets (those remain integer operations).
-- `SET OF E` and `SET OF F` are distinct types. No implicit conversion to `cardinal 64`.
-- Not v1: `SET OF integer` / `char` / structs; more than 64 members; `FOR x IN s`; heap sets.
+**Type (0.29.1.286, imported base 0.29.1.293).** The base is a type name. The enum body is in this unit, or it is an imported enum whose `.mh` member lines are `export const NODE_FOR complete NodeKind 0`. An alias of a local enum is a legal base (`type Hue = NodeKind`, then `set of Hue`). An imported enum with no owner and no integer on its member lines has an empty body here and is rejected. Each enumerator value is distinct and in 0..63. The enumerators stay integer constants. `const set of E` is a const set. `^set of E` is a parse error. `^NodeKindSet` is a pointer to the alias. `array[N] of set of E` and `array[N] of NodeKindSet` are rejected.
 
-See `CURRENT.md` (Future plan: SET OF enum) for implementation order.
+**Constructor (0.29.1.289).** `{ a, b, … }` uses the same braces as an array literal. The written set type decides. That type is the `:` on a declaration, the left side of `:=`, or the function result. A brace with no set type stays the array rule in §6.3. `{}` is mask 0 and needs that written type. A repeated enumerator is legal. Each element is an enumerator of that enum. Parentheses around the brace or the element are the same constructor. An integer, a constant that is not that enumerator, or a member of another enum is an error. A `CONST` set is a C object. It is not a folded integer. One element is `(1ULL << NAME)`. Several are `((1ULL << A) | (1ULL << B))`. Empty is `0`. The names are the enumerators.
+
+**Equality and assignment (0.29.1.290).** `==` and `!=` on a set yield `bool`. Both sides are the same set. A brace on either side takes the other operand's set type. `set of Hue` and `set of NodeKind` match when `Hue` is that enum. `:=` requires that same set, as does a declaration initializer, a `return`, and a call actual whose formal is a set. `+=` and the other compounds are errors on a set. Integer `==` is unchanged. There is no implicit conversion to `cardinal 64`. An explicit `CAST` is a C cast, and the check uses the cast's target type. A pointer or an array is not a set value. `SET OF E` and `SET OF F` stay distinct.
+
+**Membership and algebra (0.29.1.291).** `x IN s` yields `bool`. `s` is `SET OF E`. `x` is an enumerator of that enum, or a value of that enum. An integer and a member of another enum are errors. `IN` binds with `<`, so it is tighter than `+`. `s + t` is union, `s * t` is intersection, and `s - t` is difference. Both sides are that same set, and the result is that set. A brace takes the other operand's set type. A sum of two braces takes the set from `:=`, `==`, or `!=` (`s := {} + { NODE_FOR, NODE_WHILE }`). `|` and `&` stay integer operations and are errors on a set. `<`, `<=`, `>`, and `>=` are errors on a set. `FOR` does not read `IN`. The C forms are `(((s) & (1ULL << (x))) != 0)`, `(s | t)`, `(s & t)`, and `(s & ~(t))`. There is no runtime 0..63 check.
+
+**Export (0.29.1.292).** An exported set is `export type NodeKindSet complete set of Name`. A field or a formal written `set of Name` uses that type-spec. A field or a formal written as the alias stays the alias. An exported const is `export const LOOP_KINDS complete set of Name`. The line carries the type and no mask integer. The mask stays in the `.h`. An imported set does not walk the enum again. `IN`, `+`, `*`, `-`, `==`, `!=`, and `:=` on that value are legal. `{}` is legal. `^set of Name` is rejected.
+
+**Imported enum (0.29.1.293).** An exported enumerator is `export const NODE_FOR complete NodeKind 0`. The enum line stays `export enum NodeKind complete`. `{ NODE_FOR }` in another unit is legal when that enum and that member are imported. `type Local = set of NodeKind` uses the same body. The 0..63 check sees every valued member in the `.mh`, including a name the import list does not mention. A constructor still names a member that was imported. `export const Red complete` and `export const Limit complete 16` still parse. A line with no owner and no integer does not add a member. A `.mt` line has no value yet, so it does not either.
+
+Not v1: `SET OF integer` / `char` / structs; more than 64 members; `FOR x IN s`; heap sets.
+
+The approved set surface is in. See `CURRENT.md`.
 
 #### Records (`STRUCT`)
 
@@ -1067,7 +1084,7 @@ CAST(integer, c)
 
 `cond ? a : b` has the type of `a` when `a` and `b` have the same static type (**0.26.10.203**). One alias step counts (`type Count = integer` matches `integer`). Name, width, pointer, array, and `const` all count. `integer`, `integer 32`, `cardinal`, and `real` are distinct types. An arm with no type leaves the conditional untyped. The condition is unchecked, as with `IF`.
 
-A non-empty brace list whose elements share one static type has type `array[N] of T`. `N` is the element count. `T` is that shared type. The comparison is the same one static type as `? :`. A nested brace is an element, so `{ { 1, 2 }, { 3, 4 } }` is `array[2] of array[2] of integer`. An empty `{}`, an element with no type, or two elements that differ has no type. `true`, `false`, and `nil` still have no type, so a brace list of those has no type. A declaration that omits `:` then reports `cannot infer type from initializer`. A written `:` is the type of the declaration. That covers a record initializer (`let q: Point = { 3, 4 }`) and, when implemented, a `SET OF` constructor. The brace list does not replace a written type. Two ternary arms that are brace lists use that same rule: equal bounds and element types give the array type; different bounds are an error.
+A non-empty brace list whose elements share one static type has type `array[N] of T`. `N` is the element count. `T` is that shared type. The comparison is the same one static type as `? :`. A nested brace is an element, so `{ { 1, 2 }, { 3, 4 } }` is `array[2] of array[2] of integer`. An empty `{}`, an element with no type, or two elements that differ has no type. `true`, `false`, and `nil` still have no type, so a brace list of those has no type. A declaration that omits `:` then reports `cannot infer type from initializer`. A written `:` is the type of the declaration. That covers a record initializer (`let q: Point = { 3, 4 }`) and a `SET OF` constructor when that written type is the set (**0.29.1.289**). A brace beside `==` or `!=` takes the other operand's set type (**0.29.1.290**). A brace beside `+`, `*`, or `-` does the same (**0.29.1.291**). A brace with no set type stays the array. The brace list does not replace a written type. Two ternary arms that are brace lists use that same rule: equal bounds and element types give the array type; different bounds are an error.
 
 A string literal has type `string`. In `? :`, `string`, `^char`, and `const ^char` are three types. `as` gives that arm the target type (`"no filetype" as pchar` has type `pchar`).
 
@@ -1640,6 +1657,7 @@ Generated C is **C11**, intended for pedantic/warning-heavy flags.
 - **`BOUND` (0.27.5.232):** a positive bound on `WHILE`, `REPEAT`, or `LOOP` wraps the loop in a block and counts body entries with `cardinal __bound_l{line}_c{column}`. The check is `assert(__bound < Nu)` before `INVARIANT`. `LOOP` `BOUND 0` and an omitted bound emit no counter. The largest trusted value is 2,147,483,647. See §7.1.  
 - Preprocessor lines (`#define` / `#if`) in `.mc` are emitted as-is; they do not create TMod-c symbols. **`DEFINE`** (§4.1.1) emits `#define` **and** binds the name.
 - **`DEFINE` with `=` (0.27.1.216):** `define Name = replacement` and `define Name(params) = replacement`. The `=` is required and is omitted from the emitted `#define`. The 0.26.5.188 rest-of-line form is a parse error. A raw `#define` stays unbound. See §4.1.1.
+- **`SET OF` (0.29.1.286, constructor 0.29.1.289, equality 0.29.1.290, algebra 0.29.1.291, export 0.29.1.292, import 0.29.1.293):** the type lowers to `uint64_t`. A named alias is `typedef uint64_t Name`. A constructor lowers to `0`, `(1ULL << NAME)`, or `((1ULL << A) | (1ULL << B))`. A `CONST` set is that object. It is not a folded integer. `==` and `!=` are the C operators. `IN` is `(((s) & (1ULL << (x))) != 0)`. `+` is `(s | t)`, `*` is `(s & t)`, and `-` is `(s & ~(t))`. The `.mh` spelling is `set of Name`. An enumerator line is `complete Name N`. Neither changes this lowering. See §5.
 
 **Example** — source:
 
@@ -1801,6 +1819,15 @@ Do not maintain a second full EBNF elsewhere.
 | 5 December 2026 | **§5.4 incomplete array and slice call (0.28.1.282):** `array[*] of T` has no count. A field is `T name[]`. An `extern` is `extern T name[]`. A local, a formal, and a result are rejected. `show(pick())` stores the slice once, then passes the pointer and the count. |
 | 7 December 2026 | **§5.4 / §10.2 slice field (0.28.1.283):** a field `array[]` is `__tmc_slice_<element>`. `countof(r.buf)`, `r.buf[]`, and `r.buf[i]` use that struct. `array[*]` stays the flexible member. A slice of an array stays the old C array. |
 | 7 December 2026 | **§5.4 one nested level (0.28.1.284):** `array[] of array[N]` and `array[] of array[]` are the slice struct. A third level is rejected. Nested fixed-array bounds are written outermost first. |
+| 11 December 2026 | **§5.4 array initializer (0.29.1.287):** a fixed array rejects a longer brace list or a longer string. A shorter brace list stays a C initializer. A shorter string in `array[N] of char` copies the characters, the null when there is room, and zeros the rest. |
+| 11 December 2026 | **§5.4 string initializer:** a string literal in a fixed `array[N] of char` must leave room for the trailing null. An exact fit that would drop the null is an error. The check is semantic. A brace list of character values is not a string. A slice is not required to end in a null. |
+| 9 December 2026 | **§5 `SET` (0.29.1.285):** `SET` is a keyword in either case. |
+| 9 December 2026 | **§5 `SET OF` (0.29.1.286):** `SET OF E` is one `uint64_t`. `E` is an enum in this unit. Members are distinct and in 0..63. An array of a set and `^set of E` are rejected. |
+| 12 December 2026 | **§5 / §6.3 / §11 set constructor (0.29.1.289):** a brace list whose written type is the set is the constructor. `{}` is 0. A repeated enumerator is legal. The C object keeps the enumerator names in the shifts. `IN`, `+`, `*`, `-`, `==`, and `!=` stay planned. | |
+| 12 December 2026 | **§5 / §6.3 / §11 set equality (0.29.1.290):** `==` and `!=` on a set yield `bool`. Both sides are the same set. A brace takes the other operand's set type. `:=`, a declaration initializer, `return`, and a set formal use that check. A compound assignment on a set is an error. |
+| 12 December 2026 | **§5 / §6.3 / §11 set algebra (0.29.1.291):** `IN` is membership. `+` is union, `*` is intersection, and `-` is difference. `|`, `&`, and the relational operators are errors on a set. `for k in s` stays a parse error. A sum of two braces takes the set from `:=` or `==`. |
+| 14 December 2026 | **§3.2 / §4.2 / §5 / §11 set export (0.29.1.292):** an exported set, field, formal, and const are `set of Name`. The const line has the type and no mask integer. An imported set does not walk the enum again. A non-empty constructor in an importing unit still needs the enum body. |
+| 14 December 2026 | **§3.2 / §5 / §11 imported enum (0.29.1.293):** an exported enumerator is `complete Name N`. `{ NODE_FOR }` in another unit is legal when that enum and that member are imported. `set of` an imported enum uses that body. A line with no owner and no integer adds no member. |
 
 ---
 

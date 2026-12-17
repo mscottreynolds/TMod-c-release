@@ -35,7 +35,7 @@ export type NodeKind = enum
 	// Declarations
 	NODE_DOC_COMMENT,
 	NODE_PREPROCESSOR, 		// #include, #define, #if, etc...
-	NODE_DEFINE,			// [EXPORT] DEFINE identifer RestOfLine
+	NODE_DEFINE,			// [EXPORT] DEFINE identifier RestOfLine
 	NODE_PROC_DECL,
 	NODE_FUNC_DECL,
 	NODE_VAR_DECL,
@@ -302,6 +302,7 @@ export type TArrayLiteral = struct
 	elements: 		^pNode 		// array of expression nodes
 	count: 			size_t
 	capacity: 		size_t
+	is_set_ctor:	bool 		// {} is a SET OF constructor
 end
 
 (** Parameter declaration *)
@@ -1037,7 +1038,11 @@ begin
 		case NODE_ARRAY_LITERAL:
 			kind_name := "ARRAY_LITERAL"
 			print_kind_line_column(n, kind_name)
-			printf("[%zu]\n", n.array_literal.count)
+			printf("[%zu]", n.array_literal.count)
+			if n.array_literal.is_set_ctor then
+				printf(" SET")
+			end
+			printf("\n")
 			for i: size_t = 1 to n.array_literal.count do
 				node_print(n.array_literal.elements[i - 1], indent + 1)
 			end

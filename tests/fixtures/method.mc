@@ -14,7 +14,7 @@ begin
 end
 
 
-export procedure T::set(var self: T, x: integer) 	// instance
+export procedure T::put(var self: T, x: integer) 	// instance
 begin
 	self.x := x
 end

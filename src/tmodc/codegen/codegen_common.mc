@@ -26,7 +26,8 @@ import DynBuf, pDynBuf, dynbuf_append, dynbuf_appendn, dynbuf_append_char,
 IMPORT TOK_AT, TokenKind, TOK_COLON_EQ, TOK_ADD_EQ, TOK_SUB_EQ, TOK_MUL_EQ, TOK_DIV_EQ, 
     TOK_MOD_EQ, TOK_AND_EQ, TOK_OR_EQ, TOK_BITWISE_NOT_EQ, TOK_LSHIFT_EQ, TOK_RSHIFT_EQ, 
     TOK_KEYWORD_DIV, TOK_POWER, TOK_KEYWORD_AND, TOK_KEYWORD_OR, TOK_KEYWORD_MOD, 
-    TOK_KEYWORD_XOR, TokenKind::to_string, TOK_CARET, TOK_KEYWORD_NOT, TOK_NUMBER, TOK_REAL,
+    TOK_KEYWORD_XOR, TOK_KEYWORD_IN, TOK_ADD, TOK_SUB, TOK_MUL,
+    TokenKind::to_string, TOK_CARET, TOK_KEYWORD_NOT, TOK_NUMBER, TOK_REAL,
     from tmodc.lexer.Lexer
 import mh_path_is_mh, mh_format_h_include,
     from tmodc.mh.mh_reader    
@@ -182,6 +183,11 @@ begin
 
     if t == nil then
         dynbuf_append(out, "int")
+        return
+    end
+
+    if t.is_set then
+        dynbuf_append(out, "uint64_t")
         return
     end
 
@@ -1901,7 +1907,7 @@ end codegen_emit_range_helper
  * Emit type specifier (for typedef, function returns, parameters, etc.)
  * Supports: normal types, open arrays T[], fixed arrays T[N]. If type is an array
  * it needs the name of an identifier associated with the type as array information
- * will be declared after the identifer name. If name = nil or len = 0, then array
+ * will be declared after the identifier name. If name = nil or len = 0, then array
  * information will collaps into just a '*' after the type name.
  * New Parameter Passing Model:
  *  - VAR   -> T*
@@ -3287,6 +3293,100 @@ begin
 end codegen_common_method_type
 
 
+(*
+ * One resolved step. A pointer or an array is not a set value.
+ *)
+function codegen_type_is_set(t: const ^TType): bool
+begin
+    if t == nil then
+        return false
+    end
+    if t.resolved_type <> nil and t.resolved_type^.is_set then
+        t := t.resolved_type
+    elsif not t.is_set then
+        return false
+    end
+    if t.is_pointer or t.is_array then
+        return false
+    end
+    return t.is_set
+end codegen_type_is_set
+
+
+(*
+ * True when this expression lowers to a set mask.
+ *)
+recursive function codegen_expr_is_set(n: const ^TNode): bool
+begin
+    if n == nil then
+        return false
+    end
+    if n.kind == NODE_PAREN then
+        return codegen_expr_is_set(n.paren.expr)
+    end
+    if n.kind == NODE_ARRAY_LITERAL then
+        return n.array_literal.is_set_ctor
+    end
+    if n.kind == NODE_IDENT and n.resolved_sym <> nil then
+        return codegen_type_is_set(n.resolved_sym^.symbol_type)
+    end
+    if n.kind == NODE_CAST then
+        return codegen_type_is_set(n.cast_expr.target_type)
+    end
+    if n.kind == NODE_CALL and n.resolved_sym <> nil and
+            n.resolved_sym^.decl <> nil and
+            n.resolved_sym^.decl^.kind == NODE_FUNC_DECL then
+        return codegen_type_is_set(n.resolved_sym^.decl^.proc_decl.return_type)
+    end
+    if n.kind == NODE_BINARY and
+            (n.binary.op == TOK_ADD or n.binary.op == TOK_SUB or
+                n.binary.op == TOK_MUL) then
+        return codegen_expr_is_set(n.binary.left) or codegen_expr_is_set(n.binary.right)
+    end
+    return false
+end codegen_expr_is_set
+
+
+(*
+ * IN, union, interesection, and difference. Integer + * - are not handled.
+ *)
+recursive function codegen_emit_set_op(n: const ^TNode, ctx: CodegenContext): bool
+begin
+    if n == nil or n.kind <> NODE_BINARY then
+        return false
+    end
+    if n.binary.op == TOK_KEYWORD_IN then
+        dynbuf_append(ctx.out, "(((")
+        codegen_common_expr(n.binary.right, ctx)
+        dynbuf_append(ctx.out, ") & (1ULL << (")
+        codegen_common_expr(n.binary.left, ctx)
+        dynbuf_append(ctx.out, "))) != 0)")
+        return true
+    end
+    if not codegen_expr_is_set(n.binary.left) and not codegen_expr_is_set(n.binary.right) then
+        return false
+    end
+    if n.binary.op <> TOK_ADD and n.binary.op <> TOK_SUB and n.binary.op <> TOK_MUL then
+        return false
+    end
+    dynbuf_append_char(ctx.out, '(')
+    codegen_common_expr(n.binary.left, ctx)
+    if n.binary.op == TOK_ADD then
+        dynbuf_append(ctx.out, " | ")
+    elsif n.binary.op == TOK_MUL then
+        dynbuf_append(ctx.out, " & ")
+    else
+        dynbuf_append(ctx.out, " & ~(")
+        codegen_common_expr(n.binary.right, ctx)
+        dynbuf_append(ctx.out, "))")
+        return true
+    end
+    codegen_common_expr(n.binary.right, ctx)
+    dynbuf_append_char(ctx.out, ')')
+    return true
+end codegen_emit_set_op
+
+
 (**
  * Emit expression
  *)
@@ -3488,7 +3588,9 @@ begin
             end
 
         case NODE_BINARY:
-            if n.binary.op == TOK_KEYWORD_DIV then
+            if codegen_emit_set_op(n, ctx) then
+                break
+            elsif n.binary.op == TOK_KEYWORD_DIV then
                 // Special handling for DIV: cast both sides to long (integer division)
                 dynbuf_append(ctx.out, "(long)(")
                 codegen_common_expr(n.binary.left, ctx)
@@ -3691,6 +3793,29 @@ begin
         return
     end
 
+    // SET OF constructor. Empty is 0. Each name is the enumerator.
+    if n.array_literal.is_set_ctor then
+        if n.array_literal.count == 0 or n.array_literal.elements == nil then
+            dynbuf_append(ctx.out, "0")
+            return
+        end
+        if n.array_literal.count > 1 then
+            dynbuf_append(ctx.out, "(")
+        end
+        for i := 1 to n.array_literal.count do
+            if i > 1 then
+                dynbuf_append(ctx.out, " | ")
+            end
+            dynbuf_append(ctx.out, "(1ULL << ")
+            codegen_common_expr(n.array_literal.elements[i - 1], ctx)
+            dynbuf_append(ctx.out, ")")
+        end
+        if n.array_literal.count > 1 then
+            dynbuf_append(ctx.out, ")")
+        end
+        return
+    end
+    
     if n.array_literal.count == 1 then
         var elem: const ^TNode = n.array_literal.elements[0]
 

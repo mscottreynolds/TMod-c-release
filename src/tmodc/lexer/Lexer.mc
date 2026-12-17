@@ -142,6 +142,7 @@ export type TokenKind = enum
 	TOK_KEYWORD_OPAQUE,
 	TOK_KEYWORD_REF,
 	TOK_KEYWORD_IN,
+	TOK_KEYWORD_SET,
 	// TOK_KEYWORD_IS,
 	TOK_KEYWORD_OF,
 	TOK_KEYWORD_ENUM,
@@ -259,6 +260,7 @@ var keyword_table: array of TKeywordTable = {
 	{ "REPEAT",     TOK_KEYWORD_REPEAT     },
 	{ "REQUIRE",    TOK_KEYWORD_REQUIRE    },
 	{ "RETURN",     TOK_KEYWORD_RETURN     },
+	{ "SET",        TOK_KEYWORD_SET        },
 	{ "SIZEOF",		TOK_KEYWORD_SIZEOF     },
 	{ "STATIC",     TOK_KEYWORD_STATIC	   },
 	{ "STRUCT",     TOK_KEYWORD_STRUCT     },
@@ -1069,6 +1071,7 @@ begin
 		case TOK_KEYWORD_OPAQUE:	return "OPAQUE"
 		case TOK_KEYWORD_REF:       return "REF"
 		case TOK_KEYWORD_IN: 		return "IN"
+		case TOK_KEYWORD_SET:		return "SET"
 		// case TOK_KEYWORD_IS:		return "IS"
 		case TOK_KEYWORD_ENUM:		return "ENUM"
 		case TOK_KEYWORD_ASSERT:	return "ASSERT"

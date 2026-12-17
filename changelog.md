@@ -2,6 +2,71 @@
 
 > **Rebrand (July 2026):** Public name **TMod-c**; legacy **Mod-c** during transition. Compiler binary target: **`tmodc`** ( **`modc`** alias retained).
 
+## Version 0.29.1.293
+- **Imported enumerators.** An exported enumerator is `export const NODE_FOR complete NodeKind 0`. The enum line stays `export enum NodeKind complete`. `export const Red complete` and `export const Limit complete 16` still parse. A template line stays `complete` because the value is not known yet. The next `-M` of a defining unit writes `complete Name N` for its members.
+- `{ NODE_FOR }` in another unit is legal when that enum and that member are imported. `NODE_FOR IN s` uses the same member. A member of another enum is still an error.
+- `type Local = set of NodeKind` is legal when the imported enum's `.mh` lines carry the owner and the value. The check walks every valued member, including names the import list does not mention. A constructor still names a member that was imported. An old enumerator line with no owner and no integer leaves an empty body, and `set of` that enum is `set base has no enumerators`.
+- **Tests:** `tests/fixtures/setkind.mh`. `tests/test_set_import.mc`. `tests/test_set_import_base.mc`. `tests/test3_set_import.mc` must fail.
+- The user reported `make clean-all all test-all selfhost bootstrap promote` runs clean on all compiler chains, and promoted **0.29.1.293**. Stem **0.29.1**. `Makefile` `VERSION` is **0.29.1**. Branch **`TMod-c_0.29`**. Build **293**.
+- Docs this round: `changelog.md`, `CURRENT.md`, `README.md`, `docs/language-report.md`, `docs/syntax-ebnf.md`, `docs/grok_report-20261214-2023.md`, and the append in `docs/project_bible.md`. That archive covers **292** and **293**.
+
+## Version 0.29.1.292
+- **Set export.** An exported set is `export type NodeKindSet complete set of NodeKind`. A field or a formal written `set of NodeKind` uses that type-spec. A field or a formal written as the alias stays the alias. `export const LOOP_KINDS complete set of NodeKind` carries the type and no mask integer. The mask stays in the `.h`. A folded integer const is unchanged. An enum member stays `export const Red complete`.
+- An imported set does not walk the enum again. `IN`, `+`, `*`, `-`, `==`, `!=`, and `:=` on that value are legal. `{}` is legal. A non-empty constructor in the importing unit is `semantic_note_set_ctor: set constructor needs the enum body`. `{ NODE_FOR }` across units waits until the enumerator value and its enum owner are exported. `^set of Name` is rejected.
+- **Tests:** `tests/fixtures/setkind.mc` with `setkind.mh` and `setkind.h`. `tests/test_set_import.mc`. `tests/test3_set_import.mc` must fail.
+- The user reported `make clean-all all test-all selfhost bootstrap promote` runs clean on all compiler chains, and promoted **0.29.1.292**. Stem **0.29.1**. `Makefile` `VERSION` is **0.29.1**. Branch **`TMod-c_0.29`**. Build **292**.
+- Docs this round: `changelog.md`, `CURRENT.md`, `README.md`, `docs/language-report.md`, and `docs/syntax-ebnf.md`. `docs/project_bible.md` and the session archive wait.
+
+## Version 0.29.1.291
+- **Set membership and algebra.** `IN` is parsed with `<` `<=` `>` `>=`. `x IN s` is `bool`. `s` is `SET OF E`. `x` is an enumerator of that enum, or a value of that enum. An enumerator stays typed integer, so the test is the declaration. An integer and a member of another enum are errors. The C form is `(((s) & (1ULL << (x))) != 0)`. `IN` binds tighter than `+`. `FOR` does not read `IN`.
+- `+` is union, `*` is intersection, and `-` is difference. Both sides are the same set. The result is that set. The C forms are `(s | t)`, `(s & t)`, and `(s & ~(t))`. Integer `+`, `*`, and `-` stay arithmetic. `|`, `&`, and `<` `<=` `>` `>=` on a set are `semantic_check_set_op: this operator is not allowed on a set`.
+- A brace takes the other operand's set type. `s := {} + { NODE_FOR, NODE_WHILE }` takes the set from `s`, because neither brace is a set until that type is pushed into both operands. `semantic_check_set_compare` again applies only to `==` and `!=`.
+- **Tests:** `tests/test_set.mc`. `tests/test3_set_in.mc`, `tests/test3_set_in_enum.mc`, `tests/test3_set_op.mc`, `tests/test3_set_rel.mc`, and `tests/test3_set_for.mc` must fail.
+- The user reported `make clean-all all test-all selfhost bootstrap promote` runs clean on all compiler chains, and promoted **0.29.1.291**. Stem **0.29.1**. `Makefile` `VERSION` is **0.29.1**. Branch **`TMod-c_0.29`**. Build **291**.
+- Docs this round: `changelog.md`, `CURRENT.md`, `README.md`, `docs/language-report.md`, `docs/syntax-ebnf.md`, `docs/grok_report-20261212-2235.md`, and the append in `docs/project_bible.md`. That archive covers **285** through **291**. The `.mh` spelling stays ahead.
+
+## Version 0.29.1.290
+- **Set equality.** `==` and `!=` on a set yield `bool`. Both sides are the same set. A brace on either side takes the other operand's set type. `LOOP_KINDS == { NODE_FOR, NODE_WHILE }` and `LOOP_KINDS != {}` are that form. `set of Hue` matches `set of NodeKind` when `Hue` is that enum. Integer `==` is unchanged.
+- `:=` requires that same set. A declaration initializer, a `return`, and a call actual whose formal is a set use the same check. Other formals stay unchecked. `+=` and the other compounds are `semantic_resolve_stmt: set assignment is :=`. There is no implicit conversion to `cardinal 64`. An explicit `CAST` stays a C cast, and the check uses the cast's target type. A pointer or an array is not a set value.
+- `IN`, `+`, `*`, `-`, and the `.mh` spelling stay ahead. `<`, `<=`, `>`, and `>=` on a set are not rejected yet.
+- **Tests:** `tests/test_set_eq.mc`. `tests/test3_set_mix.mc`, `tests/test3_set_eq.mc`, `tests/test3_set_add.mc`, `tests/test3_set_ret.mc`, and `tests/test3_set_call.mc` must fail.
+- The user reported `make clean-all all test-all selfhost bootstrap promote` runs clean on all compiler chains, and promoted **0.29.1.290**. Stem **0.29.1**. `Makefile` `VERSION` is **0.29.1**. Branch **`TMod-c_0.29`**. Build **290**.
+- Docs this round: `changelog.md`, `CURRENT.md`, `README.md`, `docs/language-report.md`, and `docs/syntax-ebnf.md`. `docs/project_bible.md` and the session archive wait.
+
+## Version 0.29.1.289
+- **Set constructor.** A brace list is a `SET OF` constructor when the written type is the set. That type is the `:` on a declaration, the left side of `:=`, or the function result. A brace with no set type stays an array. `{}` is mask 0. A repeated enumerator is legal. Each element is an enumerator of that enum. An integer, another constant, or a member of another enum is an error. Parentheses around the brace or the element are the same constructor.
+- A `CONST` set is a C object. It is not a folded integer. Empty lowers to `0`. One element lowers to `(1ULL << NAME)`. Several lower to `((1ULL << A) | (1ULL << B))`. The names are the enumerators. A file-scope brace is checked after those members are registered.
+- `IN`, `+`, `*`, `-`, `==`, `!=`, and the `.mh` spelling stay ahead. `:=` of a value that is not a constructor is not checked yet.
+- **Tests:** `tests/test_set_ctor.mc`. `tests/test3_set_ctor.mc` and `tests/test3_set_ctor_enum.mc` must fail. `tests/test_infer_brace.mc` still infers an array.
+- The user reported `make clean-all all test-all selfhost bootstrap promote` passes on gcc, clang, and tcc, and also with `CC=/opt/fil/bin/filcc`, and promoted **0.29.1.289**. Stem **0.29.1**. `Makefile` `VERSION` is **0.29.1**. Branch **`TMod-c_0.29`**. Build **289**.
+- Docs this round: `changelog.md`, `CURRENT.md`, `README.md`, `docs/language-report.md`, and `docs/syntax-ebnf.md`. `docs/project_bible.md` and the session archive wait.
+
+## Version 0.29.1.288
+- **String initializer and the trailing null.** The length check is semantic, so `-a` reports it. A string literal in a fixed `array[N] of char` must leave room for the trailing null. The count is the characters, not the quotes. One escape is one character. `N` characters in an array of `N` is an error. The message is `semantic_check_array_initializer: string initializer has N characters plus the trailing null; the array has M`. A shorter literal is still copied with the null, and the rest of the array is set to zero.
+- A longer brace list is `semantic_check_array_initializer: brace initializer has N items; the array has M`. A shorter brace list stays a C initializer, and C zero-fills the tail. A brace list of character values is not a string. A slice is not this rule.
+- Codegen keeps the same comparison before the byte copy and stores the null when the literal fits. A `const` or file-scope array that is not a brace list stays `codegen_c: a const or static array initializer must be a brace list`.
+- **Tests:** `tests/test3_array_string.mc` and `tests/test3_array_brace.mc` must fail under `-a`. `tests/test_const_param.mc` still initializes `char[32]` from a shorter string.
+- The user reported `make clean-all all test-all selfhost bootstrap promote` passes on gcc, clang, and tcc, and promoted **0.29.1.288**. Stem **0.29.1**. `Makefile` `VERSION` is **0.29.1**. Branch **`TMod-c_0.29`**. Build **288**.
+- Docs this round: `changelog.md`, `CURRENT.md`, and `README.md`. `docs/language-report.md` §5.4 already states the rule. `docs/project_bible.md` and the session archive wait.
+
+## Version 0.29.1.287
+- **Array initializer length.** A fixed array rejects an initializer that is longer than the bound. The error is `codegen_c_reject_array_init`. A brace list reports `brace initializer has N items; the array has M`. A string in `array[N] of char` reports `string initializer`. The count is the characters, not the quotes and not the implicit null. One escape is one character. Parentheses around the initializer are the same check. A nested array is checked the same way.
+- A shorter brace list is still the C initializer. C zero-fills the tail. A shorter string is a byte copy: the characters, then the null when the array has room, then zeros. An exact fit copies the characters and does not store the null. The copy reads only that prefix of the literal.
+- A local array whose initializer is neither a brace list nor a string still copies `sizeof` of the destination. That is the ternary of brace lists. A `const` or file-scope array that is not a brace list stays `codegen_c: a const or static array initializer must be a brace list`.
+- No new test file. `tests/test_const_param.mc` and `tests/test2_mixed_params.mc` still initialize a `char` array from a shorter string.
+- The user reported `make clean-all all test-all selfhost bootstrap promote` passes on gcc, clang, and tcc, and promoted **0.29.1.287**. Stem **0.29.1**. `Makefile` `VERSION` is **0.29.1**. Branch **`TMod-c_0.29`**. Build **287**. Builds **285** and **286** are the `SET` keyword and `SET OF` parsing. This entry does not restate them.
+- Docs this round: `changelog.md`, `CURRENT.md`, `README.md`, and `docs/language-report.md`. `docs/project_bible.md` and the session archive wait.
+
+## Version 0.29.1.286
+- **`SET OF` type.** `SET OF E` is one `uint64_t`. `E` is an enum declared in this unit. Each enumerator value is distinct and in 0..63. The enumerators stay integer constants. An alias of that enum is a legal base. An imported enum is rejected. `const set of E` is a const set. A named set is `typedef uint64_t Name`.
+- `^set of E` is a parse error. `^Name` stays a pointer to the alias. `array[N] of set of E` and `array[N] of Name` are rejected.
+- **Tests:** `tests/test_set_type.mc`. `tests/test3_set_base.mc`, `tests/test3_set_range.mc`, `tests/test3_set_dup.mc`, `tests/test3_set_array.mc`, and `tests/test3_set_alias.mc` must fail.
+- The user reported `make clean-all all test-all selfhost bootstrap promote` passes on gcc, clang, and tcc, and promoted **0.29.1.286**. Stem **0.29.1**. `Makefile` `VERSION` is **0.29.1**. Branch **`TMod-c_0.29`**. Build **286**.
+
+## Version 0.29.1.285
+- **`SET` keyword.** The lexer reserves `SET` in either case. `set of E` was not yet a type. `T::set` in `tests/fixtures/method.mc` and `Handle::set` in `tests/test_method_named_ptr.mc` are `put`. `sds::setLength`, `sds::setAlloc`, and `EditorConfig::setStatusMessage` stay.
+- The user reported the change tested and promoted **0.29.1.285**. Stem **0.29.1**. `Makefile` `VERSION` is **0.29.1**. Branch **`TMod-c_0.29`**. Build **285**.
+
 ## Version 0.28.1.284
 - **One nested level.** `array[] of array[N] of T` is `__tmc_slice_aN_<element>`. `ptr` is `T (*ptr)[N]`. `rows[i][j]` is `rows.ptr[i][j]`. `countof(rows[i])` is `N`. `array[] of array[] of T` is `__tmc_slice_s_<element>`. `ptr` is `__tmc_slice_<element> *`. `jagged[i][j]` is `jagged.ptr[i].ptr[j]`. `countof(jagged[i])` reads `.length`. A fixed `array[N] of array[] of T` is `__tmc_slice_<element> name[N]`. A formal stays two parameters, and the pointer parameter has that element type. A third level is `semantic_reject_deep_slice: nested slice is only one level`. An actual such as `jagged[i]` is evaluated once for the pointer and again for the count.
 - **Array bounds.** The outer bound is written first. `array[2] of array[4] of char` is `char name[2][4]`. `names: array[32] of array[128] of char` is `char names[32][128]`.

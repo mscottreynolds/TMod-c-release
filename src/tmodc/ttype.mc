@@ -29,6 +29,7 @@ export type TType = struct
 	is_array: 		bool		// future
 	is_slice:		bool 		// [] and array of T. A written 0 is not a slice.
 	is_incomplete: 	bool 		// [*]. No count. Not a slice. Not a written 0.
+	is_set: 		bool 		// SET of enum. One uint64_t. Element is the enum.
 	is_const:		bool		// const variable
 	is_opaque:		bool 		// TYPE ... = opaque / ^opaque (not a layout)
 	// bool		is_floating;	// floating point value.
@@ -63,6 +64,7 @@ begin
 	t^.is_array			:= src^.is_array
 	t^.is_slice 		:= src^.is_slice
 	t^.is_incomplete 	:= src^.is_incomplete
+	t^.is_set 			:= src^.is_set
 	t^.is_const			:= src^.is_const
 	t^.is_opaque 		:= src^.is_opaque
 	t^.array_size 		:= src^.array_size
@@ -336,6 +338,24 @@ end type_create_array_expr
 
 
 (**
+ * SET OF an enum. The element is the enum type name.
+ * Codegen lowers this to uint64_t.
+ *)
+export function type_create_set(arena: ^Arena, elem: ^TType): ^TType
+begin
+	var t: ^TType = arena_alloc(arena, sizeof(TType))
+
+	t^.is_set 			:= true
+	t^.element_type 	:= elem
+	t^.is_pointer		:= false
+	t^.is_array 		:= false
+	t^.is_const 		:= false
+	t^.is_opaque 		:= false
+	return t
+end type_create_set
+
+
+(**
  * Create opaque
  *)
 export function type_create_opaque(arena: ^Arena): ^TType
@@ -367,6 +387,8 @@ begin
 		return false
 	elsif a^.is_opaque <> b^.is_opaque then
 		return false
+	elsif a^.is_set <> b^.is_set then
+		return false
 	elsif a^.is_array <> b^.is_array then
 		return false
 	// if (a->is_floating != b->is_floating) { return false; }
@@ -385,6 +407,8 @@ begin
 		else
 			return type_equals(a^.element_type, b^.element_type)
 		end
+	elsif a^.is_set then
+		return type_equals(a^.element_type, b^.element_type)
 	end
 
 	if a^.name_len <> b^.name_len then
@@ -431,6 +455,9 @@ begin
 			printf("[%zu]", t^.array_size)
 		end
 		printf(" OF ")
+		type_print(t^.element_type)
+	elsif t^.is_set then
+		printf("SET OF ")
 		type_print(t^.element_type)
 	elsif t^.name <> nil then
 		printf("%.*s", t^.name_len as int, t^.name)

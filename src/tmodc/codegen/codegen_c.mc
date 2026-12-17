@@ -33,7 +33,7 @@ import pNode, TNode, NODE_ASSERT, NODE_IF, NODE_WHILE, NODE_FOR, NODE_REPEAT_UNT
     NODE_SIZEOF, NODE_COUNTOF, NODE_BINARY, NODE_UNARY, NODE_TERNARY, NODE_CAST,
     NODE_LITERAL, NODE_IDENT, NODE_CALL, NODE_PAREN, TVarItem,
     from tmodc.node
-import size_t, snprintf, fprintf, exit,
+import size_t, snprintf, fprintf, exit, memcmp,
     from System
 import stderr,
     from "stdio.h"
@@ -42,7 +42,8 @@ import VERSION_BASE
 
 import dynbuf_append_char, dynbuf_appendn, dynbuf_append,
     from tmodc.dynbuf
-import TokenKind, TokenKind::to_string, TOK_KEYWORD_PROGRAM, TOK_KEYWORD_MODULE, TOK_KEYWORD_HEADER,
+import TokenKind, TokenKind::to_string, TOK_KEYWORD_PROGRAM, TOK_KEYWORD_MODULE, 
+    TOK_KEYWORD_HEADER, TOK_STRING,
     from tmodc.lexer.Lexer
 import TType
     from tmodc.ttype
@@ -914,6 +915,184 @@ begin
 end codegen_c_continue_stmt
 
 
+function codegen_c_peel_type(ty: const ^TType): const ^TType
+begin
+    if ty <> nil and ty.resolved_type <> nil then
+        return ty.resolved_type
+    end
+    return ty
+end codegen_c_peel_type
+
+
+(*
+ * Fixed array, indlucding a written bound of 0. Not a slice or [*].
+ *)
+function codegen_c_fixed_array(ty: const ^TType): const ^TType
+begin
+    ty := codegen_c_peel_type(ty)
+    if ty == nil or not ty.is_array or ty.is_slice or ty.is_incomplete or
+            ty.is_pointer or ty.element_type == nil then
+        return nil
+    end
+    return ty
+end codegen_c_fixed_array
+
+
+function codegen_c_type_is_char(ty: const ^TType): bool
+begin
+    ty := codegen_c_peel_type(ty)
+    if ty == nil or ty.is_pointer or ty.is_array or ty.name == nil or
+            ty.name_len <> 4 then
+        return false
+    end
+    return memcmp(ty.name, "char", 4) == 0
+end codegen_c_type_is_char
+
+
+function codegen_c_unwrap_paren(n: const ^TNode): const ^TNode
+begin
+    var dn: const ^TNode = n
+
+    while dn <> nil and dn.kind == NODE_PAREN do
+        dn := dn.paren.expr
+    end
+    return dn
+end codegen_c_unwrap_paren
+
+
+function codegen_c_is_hex(c: char): bool
+begin
+    return (c >= '0' and c <= '9') or (c >= 'a' and c <= 'f') or
+        (c >= 'A' and c <= 'F')
+end codegen_c_is_hex
+
+
+(*
+ * Characters is a string literal. Quotes and the implicit null are not counted.
+ * One escape is one character.
+ *)
+function codegen_c_string_chars(n: const ^TNode): size_t
+begin
+    var s: const ^char = nil
+    var len: size_t = 0
+    var i: size_t = 0
+    var nchars: size_t = 0
+
+    if n == nil or n.kind <> NODE_LITERAL or n.token.kind <> TOK_STRING or
+            n.token.start == nil or n.token.length < 2 then
+        return 0
+    end
+    s := n.token.start
+    len := n.token.length
+    i := 1
+    while i + 1 < len do
+        if s[i] <> '\\' then
+            inc(nchars)
+            inc(i)
+        else
+            inc(nchars)
+            inc(i)
+            if i + 1 >= len then
+                break
+            end
+            if s[i] == 'x' or s[i] == 'X' then
+                inc(i)
+                if i + 1 < len and codegen_c_is_hex(s[i]) then
+                    inc(i)
+                end
+                if i + 1 < len and codegen_c_is_hex(s[i]) then
+                    inc(i)
+                end
+            elsif s[i] >= '0' and s[i] <= '7' then
+                inc(i)
+                if i + 1 < len and s[i] >= '0' and s[i] <= '7' then
+                    inc(i)
+                    if i + 1 < len and s[i] >= '0' and s[i] <= '7' then
+                        inc(i)
+                    end
+                end
+            else
+                inc(i)
+            end
+        end
+    end
+    return nchars
+end codegen_c_string_chars
+
+
+procedure codegen_c_reject_array_init(n: const ^TNode, what: const ^char,
+        got: size_t, room: size_t)
+begin
+    if n == nil then
+        fprintf(stderr, "ERROR: codegen_c_reject_array_init: %s\n", what)
+    else
+        fprintf(stderr,
+            "ERROR: line %d col %d: codegen_c_reject_array_init: %s has %zu items; the array has %zu\n",
+            n.token.line, n.token.column, what, got, room)
+    end
+    exit(1)
+end codegen_c_reject_array_init
+
+
+(*
+ * Too many brace elements, or a string longer than a char array, is an error.
+ * A short brace list is emitted unchanged. C zero-fills that tail.
+ *)
+recursive procedure codegen_c_check_array_initializer(ty: const ^TType, n: const ^TNode)
+begin
+    var arr: const ^TType = nil
+    var i: size_t = 0
+    var nchars: size_t = 0
+
+    n := codegen_c_unwrap_paren(n)
+    arr := codegen_c_fixed_array(ty)
+    if arr == nil or n == nil then
+        return
+    end
+    if n.kind == NODE_LITERAL and n.token.kind == TOK_STRING and
+            codegen_c_type_is_char(arr.element_type) then
+        nchars := codegen_c_string_chars(n)
+        // if nchars > arr.array_size then
+        //     codegen_c_reject_array_init(n, "string initializer",
+        //         nchars, arr.array_size)
+        if nchars >= arr.array_size then
+            codegen_c_reject_array_init(n,
+                "string initializer, including the trailing null,",
+                nchars + 1, arr.array_size)
+        end
+        return
+    end
+    if n.kind <> NODE_ARRAY_LITERAL then
+        return
+    end
+    if n.array_literal.count > arr.array_size then
+        codegen_c_reject_array_init(n, "brace initializer",
+            n.array_literal.count, arr.array_size)
+    end
+    if not arr.element_type.is_array then
+        return
+    end
+    for i := 1 to n.array_literal.count do
+        codegen_c_check_array_initializer(arr.element_type,
+            n.array_literal.elements[i - 1])
+    end
+end codegen_c_check_array_initializer
+
+
+function codegen_c_char_string_init(ty: const ^TType, n: const ^TNode): bool
+begin
+    var arr: const ^TType = nil
+
+    n := codegen_c_unwrap_paren(n)
+    arr := codegen_c_fixed_array(ty)
+    if arr == nil or n == nil or n.kind <> NODE_LITERAL or
+            n.token.kind <> TOK_STRING then
+        return false
+    end
+    return codegen_c_type_is_char(arr.element_type)
+end codegen_c_char_string_init
+
+
 (*
  * C name of one VAR / COST / LET item.
  *)
@@ -959,17 +1138,34 @@ end codegen_c_emit_array_value
 
 
 (*
- * Local array whose initializer is not a brace list. Copy the value
- * in. unsigned char may alias the object.
+ * Local array whose initializer is not a brace list. Copy the value in.
+ * unsigned char may alias the object. A string copies its characters and
+ * the null when the array has room, then zeros the tail.
  *)
 procedure codegen_c_emit_array_copy(n: const ^TNode, item: const ^TNode, ctx: CodegenContext)
 begin
     var buf: array[512] of char
     var ind: integer = 0
+    var is_str: bool = false
+    var ncopy: size_t = 0
+    var arr: const ^TType = nil
 
     ind := ctx.indent
+    is_str := codegen_c_char_string_init(item.var_item.item_type,
+        item.var_item.initializer)
+    if is_str then
+        arr := codegen_c_fixed_array(item.var_item.item_type)
+        ncopy := codegen_c_string_chars(
+            codegen_c_unwrap_paren(item.var_item.initializer))
+        if arr <> nil and ncopy >= arr.array_size then
+            codegen_c_reject_array_init(
+                codegen_c_unwrap_paren(item.var_item.initializer),
+                "string initializer, including the trailing null,", ncopy + 1, arr.array_size)
+        end
+        inc(ncopy)
+    end
     dynbuf_append(ctx.out, "{\n")
-    ind := ind + 1
+    inc(ind)
     emit_indent(ctx.out, ind)
     snprintf(buf, sizeof(buf), "unsigned char *__ad_l%d_c%d;\n",
         item.token.line, item.token.column)
@@ -986,6 +1182,12 @@ begin
     snprintf(buf, sizeof(buf), "integer __ai_l%d_c%d;\n",
         item.token.line, item.token.column)
     dynbuf_append(ctx.out, buf)
+    if is_str then
+        emit_indent(ctx.out, ind)
+        snprintf(buf, sizeof(buf), "integer __ns_l%d_c%d = %zu;\n",
+            item.token.line, item.token.column, ncopy)
+        dynbuf_append(ctx.out, buf)
+    end
     emit_indent(ctx.out, ind)
     snprintf(buf, sizeof(buf), "__ad_l%d_c%d = (unsigned char *)",
         item.token.line, item.token.column)
@@ -1005,19 +1207,51 @@ begin
     codegen_c_emit_item_name(n, item, ctx)
     dynbuf_append(ctx.out, ");\n")
     emit_indent(ctx.out, ind)
-    snprintf(buf, sizeof(buf), "for (__ai_l%d_c%d = 0; __ai_l%d_c%d < __an_l%d_c%d; __ai_l%d_c%d++)\n",
-        item.token.line, item.token.column,
-        item.token.line, item.token.column,
-        item.token.line, item.token.column,
-        item.token.line, item.token.column)
-    dynbuf_append(ctx.out, buf)
-    emit_indent(ctx.out, ind + 1)
-    snprintf(buf, sizeof(buf), "__ad_l%d_c%d[__ai_l%d_c%d] = __as_l%d_c%d[__ai_l%d_c%d];\n",
-        item.token.line, item.token.column,
-        item.token.line, item.token.column,
-        item.token.line, item.token.column,
-        item.token.line, item.token.column)
-    dynbuf_append(ctx.out, buf)
+    if is_str then
+        snprintf(buf, sizeof(buf),
+            "for (__ai_l%d_c%d = 0; __ai_l%d_c%d < __ns_l%d_c%d; __ai_l%d_c%d++)\n",
+            item.token.line, item.token.column,
+            item.token.line, item.token.column,
+            item.token.line, item.token.column,
+            item.token.line, item.token.column)
+        dynbuf_append(ctx.out, buf)
+        emit_indent(ctx.out, ind + 1)
+        snprintf(buf, sizeof(buf),
+            "__ad_l%d_c%d[__ai_l%d_c%d] = __as_l%d_c%d[__ai_l%d_c%d];\n",
+            item.token.line, item.token.column,
+            item.token.line, item.token.column,
+            item.token.line, item.token.column,
+            item.token.line, item.token.column)
+        dynbuf_append(ctx.out, buf)
+        emit_indent(ctx.out, ind)
+        snprintf(buf, sizeof(buf),
+            "for (; __ai_l%d_c%d < __an_l%d_c%d; __ai_l%d_c%d++)\n",
+            item.token.line, item.token.column,
+            item.token.line, item.token.column,
+            item.token.line, item.token.column)
+        dynbuf_append(ctx.out, buf)
+        emit_indent(ctx.out, ind + 1)
+        snprintf(buf, sizeof(buf), "__ad_l%d_c%d[__ai_l%d_c%d] = 0;\n",
+            item.token.line, item.token.column,
+            item.token.line, item.token.column)
+        dynbuf_append(ctx.out, buf)
+    else 
+        snprintf(buf, sizeof(buf),
+            "for (__ai_l%d_c%d = 0; __ai_l%d_c%d < __an_l%d_c%d; __ai_l%d_c%d++)\n",
+            item.token.line, item.token.column,
+            item.token.line, item.token.column,
+            item.token.line, item.token.column,
+            item.token.line, item.token.column)
+        dynbuf_append(ctx.out, buf)
+        emit_indent(ctx.out, ind + 1)
+        snprintf(buf, sizeof(buf),
+            "__ad_l%d_c%d[__ai_l%d_c%d] = __as_l%d_c%d[__ai_l%d_c%d];\n",
+            item.token.line, item.token.column,
+            item.token.line, item.token.column,
+            item.token.line, item.token.column,
+            item.token.line, item.token.column)
+        dynbuf_append(ctx.out, buf)
+    end
     emit_indent(ctx.out, ctx.indent)
     dynbuf_append(ctx.out, "}\n")
 end codegen_c_emit_array_copy
@@ -1150,6 +1384,12 @@ begin
                     end
                 else
                     codegen_emit_var_item(ctx.out, item, item.var_item.item_type)
+                end
+
+                if item.var_item.initializer <> nil and
+                        item.var_item.item_type <> nil then
+                    codegen_c_check_array_initializer(item.var_item.item_type,
+                        item.var_item.initializer)
                 end
 
                 // if not n.var_decl.is_extern then

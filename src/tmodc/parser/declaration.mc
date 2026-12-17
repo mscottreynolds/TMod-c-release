@@ -466,7 +466,7 @@ end parse_extern_type_decl
 
 
 (**
- * Parse a single parameter: identifer : type
+ * Parse a single parameter: identifier : type
  * Returns a NODE_PARAM node
  *)
 export function parse_param(p: pParser): pNode
@@ -478,7 +478,7 @@ begin
     var item_type: pTType = nil
     var param_node: pNode = nil
 
-    // Support CONST, VAR, REF before identifer name.
+    // Support CONST, VAR, REF before identifier name.
     let is_const: bool  = match(p, TOK_KEYWORD_CONST)
     let is_var: bool    = match(p, TOK_KEYWORD_VAR)
     let is_ref: bool    = match(p, TOK_KEYWORD_REF)
@@ -943,7 +943,7 @@ end parse_method_type
 
 
 (**
- * Parse one enum member: identifer [ "=" const-exprssion ]
+ * Parse one enum member: identifier [ "=" const-expression ]
  *)
 function parse_enum_item(p: pParser): pNode
 begin

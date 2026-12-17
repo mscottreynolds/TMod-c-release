@@ -18,16 +18,18 @@ import MhModule, MhExport, MhFormal, MhField, MhTypeSpec, mh_path_is_mh,
 	mh_strip_string_literal, mh_resolve_import_path, mh_reader_load, mh_module_find, 
 	mh_module_free, mh_export_to_symkind, 
 	from tmodc.mh.mh_reader
+import MH_KIND_ENUM
+	from tmodc.mh.mh_exportkind
 import TOK_NUMBER, TOK_ADD, TOK_SUB, TOK_MUL, TOK_DIV, TOK_COLON_EQ,
 	TOK_MOD, TOK_KEYWORD_MOD, TOK_REAL, TOK_CHAR, TOK_STRING,
 	TOK_AT, TOK_CARET, TOK_BITWISE_AND, TOK_BITWISE_OR, TOK_BITWISE_NOT,
 	TOK_BITWISE_LSHIFT, TOK_BITWISE_RSHIFT, TOK_POWER,
 	TOK_KEYWORD_AND, TOK_KEYWORD_OR, TOK_KEYWORD_XOR, TOK_KEYWORD_NOT,
 	TOK_KEYWORD_DIV, TOK_EQ_EQ, TOK_NOT_EQ, TOK_LESS, TOK_LESS_EQ,
-	TOK_GREATER, TOK_GREATER_EQ, TokenKind, TOK_KEYWORD_MODULE, 
+	TOK_GREATER, TOK_GREATER_EQ, TOK_KEYWORD_IN, TokenKind, TOK_KEYWORD_MODULE, 
 	TOK_KEYWORD_HEADER, TToken,
 	from tmodc.lexer.Lexer
-import 
+import
 	pNode, NODE_IMPORT_ITEM, NODE_IMPORT, NODE_PARAM, NODE_IDENT, NODE_CALL,
 	NODE_BINARY, NODE_UNARY, NODE_PAREN, NODE_CAST, NODE_TERNARY, NODE_ARRAY_INDEX,
 	NODE_FIELD_ACCESS, NODE_SIZEOF, NODE_LITERAL, NODE_ARRAY_LITERAL, NODE_INC,
@@ -47,7 +49,7 @@ import
 import 
 	pTType, type_create_named, type_create_array, type_is_builtin_name, 
 	type_is_portable_rebindable, type_copy_shell, type_create_opaque, 
-	type_create_incomplete, type_equals, TType,
+	type_create_incomplete, type_create_set, type_equals, TType,
 	from tmodc.ttype
 
 import size_t, memcmp, memcpy, strlen, strtol, exit, fprintf, snprintf,
@@ -246,7 +248,436 @@ begin
 end semantic_lookup_import_c_name
 
 
-(**
+(*
+ * SET OF E. E is an enum declared in this unit.
+ * Each enumerator value is distinct and in 0 .. 63.
+ * Reads the body. Does not register the enumerators.
+ *)
+recursive procedure semantic_check_set_base(ctx: pTSemanticContext, elem: pTType, at: pNode)
+begin
+	var sym: pTSymbol = nil
+	var decl: pNode = nil
+	var en: pNode = nil
+	var item: pNode = nil
+	var i: size_t = 0
+	var k: integer = 0
+	var val: integer = 0
+	var next_val: integer = 0
+	var seen: array[64] of bool
+
+	if elem == nil or elem^.is_set or elem^.is_array or elem^.is_pointer or
+			elem^.name == nil or elem^.name_len == 0 then
+		semantic_error_at(at, "semantic_check_set_base: set base must be an enum in this unit")
+	end
+	sym := symtab_lookup(ctx^.scope, elem^.name, elem^.name_len)
+	if sym == nil or sym^.kind <> SYM_KIND_TYPE or sym^.decl == nil or
+			sym^.decl^.kind <> NODE_TYPE_DECL then
+		semantic_error_at(at, "semantic_check_set_base: set base must be an enum in this unit.")
+	end
+	decl := sym^.decl
+	if decl^.type_decl.enum_type == nil or decl^.type_decl.enum_type^.kind <> NODE_ENUM_TYPE then
+		semantic_error_at(at, "semantic_check_set_base: set base must be an enum in this unit.")
+	end
+	en := decl^.type_decl.enum_type
+	if en^.enum_type.count == 0 then
+		semantic_error_at(at, "semantic_check_set_base: set base has no enumerators")
+	end
+
+	for k := 0 to 63 do
+		seen[k] := false
+	end
+	next_val := 0
+	for i := 1 to en^.enum_type.count do
+		item := en^.enum_type.elements[i - 1]
+		if item == nil or item^.kind <> NODE_ENUM_ITEM then
+			semantic_error_at(at, "semantic_check_set_base: set base must be an enum in this unit.")
+		end
+		if item^.enum_item.value_known then
+			val := item^.enum_item.int_value
+		elsif item^.enum_item.value <> nil then
+			val := semantic_eval_const_expr(ctx, item^.enum_item.value)
+		else
+			val := next_val
+		end
+		if val < 0 or val > 63 then
+			semantic_error_at(item, "semantic_check_set_base: set enumerator is outside 0 .. 63")
+		end
+		if seen[val] then
+			semantic_error_at(item, "semantic_check_set_base: set enumerators are not distinct")
+		end
+		seen[val] := true
+		next_val := val + 1
+	end
+end semantic_check_set_base
+
+
+(*
+ * The set view of a written type. One resolved_type step.
+ * Nil when the type is not a set.
+ *)
+function semantic_set_view(ty: pTType): pTType
+begin
+	var seen: pTType = ty
+
+	if seen == nil then
+		return nil
+	end
+	if seen^.resolved_type <> nil and seen^.resolved_type^.is_set then
+		seen := seen^.resolved_type
+	elsif not seen^.is_set then
+		return nil
+	end
+	if seen^.is_pointer or seen^.is_array then
+		return nil
+	end
+	return seen
+end semantic_set_view
+
+
+(*
+ * NODE_ENUM_TYPE for a resolved SET OF. Nil when the type has no enum body.
+ * An imported enum uses the same check. Toke body holds every valued member.
+ *)
+function semantic_set_enum_body(ctx: pTSemanticContext, set_ty: pTType): pNode
+begin
+	var elem: pTType = nil
+	var sym: pTSymbol = nil
+	var decl: pNode = nil
+
+	if ctx == nil or set_ty == nil or not set_ty^.is_set then
+		return nil
+	end
+	elem := set_ty^.element_type
+	if elem == nil or elem^.name == nil or elem^.name_len == 0 then
+		return nil
+	end
+	sym := symtab_lookup(ctx^.scope, elem^.name, elem^.name_len)
+	if sym == nil or sym^.kind <> SYM_KIND_TYPE or sym^.decl == nil then
+		return nil
+	end
+	decl := sym^.decl
+	if decl^.kind <> NODE_TYPE_DECL or decl^.type_decl.enum_type == nil then
+		return nil
+	end
+	if decl^.type_decl.enum_type^.kind <> NODE_ENUM_TYPE then
+		return nil
+	end
+	return decl^.type_decl.enum_type
+end semantic_set_enum_body
+
+
+(*
+ * True when item is one of the enum body's member nodes.
+ *)
+function semantic_enum_owns(en: pNode, item: pNode): bool
+begin
+	var i: size_t = 0
+
+	if en == nil or item == nil or en^.kind <> NODE_ENUM_TYPE then
+		return false
+	end
+	for i := 1 to en^.enum_type.count do
+		if en^.enum_type.elements[i - 1] == item then
+			return true
+		end
+	end
+	return false
+end semantic_enum_owns
+
+
+(*
+ * Mark a brace as a SET OF constructor when expected is a set.
+ * strict false skips an identifier that is not in scope yet.
+ * A literal, another constant, or another enum's member is an error.
+ * Repeats are legal. Empty is mask 0.
+ *)
+procedure semantic_note_set_ctor(ctx: pTSemanticContext, expr: pNode, expected: pTType, strict: bool)
+begin
+	var set_ty: pTType = nil
+	var brace: pNode = nil
+	var en: pNode = nil
+	var elem: pNode = nil
+	var id: pNode = nil
+	var i: size_t = 0
+
+	brace := semantic_unwrap_paren(expr)
+	set_ty := semantic_set_view(expected)
+	if set_ty == nil or brace == nil or brace^.kind <> NODE_ARRAY_LITERAL then
+		return
+	end
+	brace^.array_literal.is_set_ctor := true
+	if brace^.array_literal.count == 0 then
+		return
+	end
+	en := semantic_set_enum_body(ctx, set_ty)
+	if en == nil then
+		semantic_error_at(brace, "semantic_note_set_ctor: set constructor needs the enum body")
+	end
+	if brace^.array_literal.elements == nil then
+		semantic_error_at(brace, "semantic_note_set_ctor: internal error: missing elements")
+	end
+	for i := 1 to brace^.array_literal.count do
+		elem := brace^.array_literal.elements[i - 1]
+		id := semantic_unwrap_paren(elem)
+		if (not strict) and id <> nil and id^.kind == NODE_IDENT and id^.resolved_sym == nil then
+			continue
+		end
+		if id == nil or id^.kind <> NODE_IDENT or id^.resolved_sym == nil or
+				id^.resolved_sym^.decl == nil or
+				id^.resolved_sym^.decl^.kind <> NODE_ENUM_ITEM then
+			semantic_error_at(elem,
+				"semantic_note_set_ctor: set constructor element must be an enumerator of this set")
+		end
+		if not semantic_enum_owns(en, id^.resolved_sym^.decl) then
+			semantic_error_at(elem,
+				"semantic_note_set_ctor: set constructor elem is not a member of this set")
+		end
+	end
+end semantic_note_set_ctor
+
+
+(*
+ * True when n, through parentheses, is a marked SET OF constructor.
+ *)
+function semantic_expr_is_set_ctor(n: pNode): bool
+begin
+	var brace: pNode = semantic_unwrap_paren(n)
+
+	if brace == nil or brace^.kind <> NODE_ARRAY_LITERAL then
+		return false
+	end
+	return brace^.array_literal.is_set_ctor
+end semantic_expr_is_set_ctor
+
+
+(*
+ * A set value, a marked constructor, or + * - of those.
+ *)
+ recursive function semantic_expr_is_set_value(ctx: pTSemanticContext, n: pNode): bool
+ begin
+ 	var bare: pNode = semantic_unwrap_paren(n)
+
+ 	if bare == nil then
+ 		return false
+ 	end
+ 	if semantic_expr_is_set_ctor(bare) then
+ 		return true
+ 	end
+ 	if semantic_set_view(semantic_type_of_expr(ctx, bare)) <> nil then
+ 		return true
+ 	end
+ 	if bare^.kind == NODE_BINARY and (bare^.binary.op == TOK_ADD or
+ 			bare^.binary.op == TOK_SUB or bare^.binary.op == TOK_MUL) then
+ 		return semantic_expr_is_set_value(ctx, bare^.binary.left) and
+ 			semantic_expr_is_set_value(ctx, bare^.binary.right)
+ 	end
+ 	return false
+ end semantic_expr_is_set_value
+
+
+(*
+ * Same SET OF element. The const flag on the set value does not count.
+ * A pointer is not a set.
+ *)
+function semantic_sets_same(a: pTType, b: pTType): bool
+begin
+	var av: pTType = semantic_set_view(a)
+	var bv: pTType = semantic_set_view(b)
+	var ae: pTType = nil
+	var be: pTType = nil
+
+	if av == nil or bv == nil then
+		return false
+	end
+	ae := av^.element_type
+	be := bv^.element_type
+	if ae <> nil and ae^.resolved_type <> nil then
+		ae := ae^.resolved_type
+	end
+	if be <> nil and be^.resolved_type <> nil then
+		be := be^.resolved_type
+	end
+	return type_equals(ae, be)
+end semantic_sets_same
+
+
+(*
+ * expected is a set. A brace is that set's constructor.
+ * Any other value must be the same set. strict follows the caller.
+ *)
+recursive procedure semantic_require_same_set(ctx: pTSemanticContext, expected: pTType, expr: pNode, at: pNode)
+begin
+	var exp: pTType = semantic_set_view(expected)
+	var strict: bool = false
+	var bare:pNode = semantic_unwrap_paren(expr)
+
+	if exp == nil or expr == nil then
+		return
+	end
+	if bare <> nil and bare^.kind == NODE_BINARY and (bare^.binary.op == TOK_ADD or
+			bare^.binary.op == TOK_SUB or bare^.binary.op == TOK_MUL) then
+		semantic_require_same_set(ctx, exp, bare^.binary.left, at)
+		semantic_require_same_set(ctx, exp, bare^.binary.right, at)
+		return
+	end
+	if expr^.kind == NODE_BINARY and (expr^.binary.op == TOK_ADD or
+			expr^.binary.op == TOK_SUB or expr^.binary.op == TOK_MUL) then
+		semantic_require_same_set(ctx, exp, expr^.binary.left, at)
+		semantic_require_same_set(ctx, exp, expr^.binary.right, at)
+		return
+	end
+	if ctx <> nil and ctx^.enclosing_func <> nil then
+		strict := true
+	end
+	semantic_note_set_ctor(ctx, expr, exp, strict)
+	if semantic_expr_is_set_ctor(expr) then
+		return
+	end
+	if semantic_sets_same(exp, semantic_type_of_expr(ctx, expr)) then
+		return
+	end
+	semantic_error_at(at, "semantic_require_same_set: set types differ")
+end semantic_require_same_set
+
+
+(*
+ * == and != o a set yield bool only when both sides are that same set.
+ * A brace takes the other operand's set type. Integer == is unchanged.
+ *)
+procedure semantic_check_set_compare(ctx: pTSemanticContext, n: pNode)
+begin
+	var lt: pTType = nil
+	var rt: pTType = nil
+	var left_set: bool = false
+	var right_set: bool = false
+
+	if n == nil or n^.kind <> NODE_BINARY then
+		return
+	end
+	if n^.binary.op <> TOK_EQ_EQ and n^.binary.op <> TOK_NOT_EQ then
+		return
+	end
+	lt := semantic_type_of_expr(ctx, n^.binary.left)
+	rt := semantic_type_of_expr(ctx, n^.binary.right)
+	if semantic_set_view(lt) <> nil then
+		semantic_require_same_set(ctx, lt, n^.binary.right, n)
+	end
+	if semantic_set_view(rt) <> nil then
+		semantic_require_same_set(ctx, rt, n^.binary.left, n)
+	end
+	left_set := semantic_expr_is_set_value(ctx, n^.binary.left)
+	right_set := semantic_expr_is_set_value(ctx, n^.binary.right)
+	if not left_set and not right_set then
+		return
+	end
+	if not left_set or not right_set then
+		semantic_error_at(n, "semantic_check_set_compare: set types differ")
+	end
+	if semantic_set_view(lt) <> nil and semantic_set_view(rt) <> nil and
+			not semantic_sets_same(lt, rt) then
+		semantic_error_at(n, "semantic_check_set_compare: set types differ")
+	end
+end semantic_check_set_compare
+
+
+(*
+ * x IN s. x is an enumerator of the set's enum, or a value of that enum.
+ * An enumerator stays typed integer, so the decl is the test.
+ *)
+procedure semantic_check_set_member(ctx: pTSemanticContext, expr: pNode, set_ty: pTType, at: pNode)
+begin
+	var bare: pNode = nil
+	var en: pNode = nil
+	var elem: pTType = nil
+	var view: pTType = semantic_set_view(set_ty)
+
+	if view == nil then
+		semantic_error_at(at, "semantic_check_set_member: IN requires a set")
+	end
+	en := semantic_set_enum_body(ctx, view)
+	bare := semantic_unwrap_paren(expr)
+	if bare <> nil and bare^.kind == NODE_IDENT and bare^.resolved_sym <> nil and
+			bare^.resolved_sym^.decl <> nil and
+			bare^.resolved_sym^.decl^.kind == NODE_ENUM_ITEM then
+		if en <> nil and semantic_enum_owns(en, bare^.resolved_sym^.decl) then
+			return
+		end
+		semantic_error_at(at, "semantic_check_set_member: element is not a member of this set")
+	end
+	elem := view^.element_type
+	if elem <> nil and elem^.resolved_type <> nil then
+		elem := elem^.resolved_type
+	end
+	if semantic_types_same(semantic_type_of_expr(ctx, expr), elem) then
+		return
+	end
+	semantic_error_at(at, "semantic_check_set_member: element is not a member of this set")
+end semantic_check_set_member
+
+
+(*
+ * + is union, * is intersection, - is difference. A brace takes the other
+ * operand's set type. |, &, and the relational operators are not set operators.
+ * Integer + * - stay arithmetic.
+ *)
+procedure semantic_check_set_op(ctx: pTSemanticContext, n: pNode)
+begin
+	var op: TokenKind
+	var lt: pTType = nil
+	var rt: pTType = nil
+	var left_set: bool = false
+	var right_set: bool = false
+
+	if n == nil or n^.kind <> NODE_BINARY then
+		return
+	end
+	op := n^.binary.op
+	lt := semantic_type_of_expr(ctx, n^.binary.left)
+	rt := semantic_type_of_expr(ctx, n^.binary.right)
+
+	if op == TOK_KEYWORD_IN then
+		if semantic_set_view(rt) == nil then
+			semantic_error_at(n, "semantic_check_set_op: IN requires a set")
+		end
+		semantic_check_set_member(ctx, n^.binary.left, rt, n)
+		return
+	end
+
+	if op == TOK_LESS or op == TOK_LESS_EQ or op == TOK_GREATER or
+			op == TOK_GREATER_EQ or op == TOK_BITWISE_OR or op == TOK_BITWISE_AND then
+		if semantic_set_view(lt) <> nil or semantic_set_view(rt) <> nil or
+				semantic_expr_is_set_ctor(n^.binary.left) or
+				semantic_expr_is_set_ctor(n.binary.right) then
+			semantic_error_at(n, "semantic_check_set_op: this operator is not allowed on a set")
+		end
+		return
+	end
+
+	if op <> TOK_ADD and op <> TOK_SUB and op <> TOK_MUL then
+		return
+	end
+	if semantic_set_view(lt) <> nil then
+		semantic_require_same_set(ctx, lt, n^.binary.right, n)
+	end
+	if semantic_set_view(rt) <> nil then
+		semantic_require_same_set(ctx, rt, n^.binary.left, n)
+	end
+	left_set := semantic_expr_is_set_value(ctx, n^.binary.left)
+	right_set := semantic_expr_is_set_value(ctx, n^.binary.right)
+	if not left_set and not right_set then
+		return
+	end
+	if not left_set or not right_set then
+		semantic_error_at(n, "semantic_check_set_op: set types differ")
+	end
+	if semantic_set_view(lt) <> nil and semantic_set_view(rt) <> nil and
+			not semantic_sets_same(lt, rt) then
+		semantic_error_at(n, "semantic_check_set_op: set types differ")
+	end
+end semantic_check_set_op
+
+
+(*
  * Resolve type TType tree to its concrete form; return a new TType copy.
  * at = AST node for error location (may be nil).
  *)
@@ -263,20 +694,23 @@ begin
 	end
 
 	if depth > 64 then
-		semantic_error_at(at, "semantic_resolve_type_inner: cicular type alias")
+		semantic_error_at(at, "semantic_resolve_type_inner: circular type alias")
 	end
 
-	// // ARRAY[N] OF T or T[]
-	// if ty^.is_array and ty^.element_type <> nil then
-	// 	elem := semantic_resolve_type_inner(ctx, ty^.element_type, depth, at)
-	// 	result := type_copy_shell(ctx^.arena, ty)
-	// 	result^.element_type := elem
-	// 	return result
-	// end
+	if ty^.is_set and ty^.element_type <> nil then
+		elem := semantic_resolve_type_inner(ctx, ty^.element_type, depth + 1, at)
+		semantic_check_set_base(ctx, elem, at)
+		result := type_copy_shell(ctx^.arena, ty)
+		result^.element_type := elem
+		return result
+	end
 
 	// ARRAY[N] of T or T[] (N may still be size_expr until folded)
 	if ty^.is_array and ty^.element_type <> nil then
 		elem := semantic_resolve_type_inner(ctx, ty^.element_type, depth, at)
+		if elem <> nil and elem^.is_set then
+			semantic_error_at(at, "semantic_resolve_type_inner: array of a set is not implemented")
+		end
 
 		if ty^.size_expr <> nil then
 			var sz: integer = 0
@@ -1745,7 +2179,25 @@ begin
 				rt := semantic_type_of_expr(ctx, n^.binary.right)
 				op := n^.binary.op
 
+				if op == TOK_KEYWORD_IN and semantic_set_view(rt) <> nil then
+					return type_create_named(ctx^.arena, "bool", 4)
+				end
+				if op == TOK_ADD or op == TOK_SUB or op == TOK_MUL then
+					if semantic_set_view(lt) <> nil then
+						return semantic_set_view(lt)
+					end
+					if semantic_set_view(rt) <> nil then
+						return semantic_set_view(rt)
+					end
+				end
+
 				// Comparisons => bool
+				if (op == TOK_EQ_EQ or op == TOK_NOT_EQ) and
+						(semantic_set_view(lt) <> nil or semantic_set_view(rt) <> nil or
+							semantic_expr_is_set_ctor(n^.binary.left) or
+							semantic_expr_is_set_ctor(n.binary.right)) then
+					return type_create_named(ctx^.arena, "bool", 4)
+				end
 				if op == TOK_EQ_EQ or op == TOK_NOT_EQ or op == TOK_LESS or
 						op == TOK_LESS_EQ or op == TOK_GREATER or op == TOK_GREATER_EQ then
 					if lt <> nil and rt <> nil then
@@ -3614,6 +4066,22 @@ begin
 		ty^.is_pointer := spec^.is_pointer
 		return ty
 	end
+	// The unit that exported the set already checked the enum. Do not walk it again.
+	if spec^.is_set then
+		if spec^.is_pointer then
+			semantic_error_at(nil, "semantic_mh_make_type: a set type is not a pointer")
+		end
+		if spec^.element == nil then
+			return nil
+		end
+		el := semantic_mh_make_type(ctx, spec^.element)
+		if el == nil then
+			return nil
+		end
+		ty := type_create_set(ctx^.arena, el)
+		ty^.is_const := spec^.is_const
+		return ty
+	end
 	if spec^.name == nil or spec^.name_len == 0 then
 		return nil
 	end
@@ -3952,6 +4420,154 @@ begin
 end semantic_mh_make_method_type_decl
 
 
+(*
+ * Iported enum. The body is filled from the .mh member lines.
+ * Members are attached after every import name from the file is bound.
+ *)
+procedure semantic_mh_make_enum_decl(ctx: pTSemanticContext, loc: pNode,
+		sym: pTSymbol, name: const ^char, name_len: size_t)
+begin
+	var tok: TToken
+	var en: pNode = nil
+	var decl: pNode = nil
+
+	if ctx == nil or sym == nil or name  == nil or name_len == 0 then
+		return
+	end
+	if loc <> nil then
+		tok := loc^.token
+	else
+		tok.kind := 0
+		tok.start := nil
+		tok.length := 0
+		tok.line := 0
+		tok.column := 0
+		tok.error_msg := nil
+	end
+
+	en := node_create(ctx^.arena, NODE_ENUM_TYPE, tok)
+	en^.enum_type.name := name
+	en^.enum_type.name_len := name_len
+
+	decl := node_create(ctx^.arena, NODE_TYPE_DECL, tok)
+	decl^.type_decl.name := name
+	decl^.type_decl.name_len := name_len
+	decl^.type_decl.defined_type := nil
+	decl^.type_decl.struct_body := nil
+	decl^.type_decl.method_type := nil
+	decl^.type_decl.enum_type := en
+	decl^.type_decl.initializer := nil
+	decl^.type_decl.is_exported := false
+	decl^.type_decl.is_extern := false
+	decl^.type_decl.is_forward := false
+	sym^.decl := decl
+end semantic_mh_make_enum_decl
+
+
+(*
+ * True when the enum body aliready has this member name.
+ *)
+function semantic_enum_body_named(en: pNode, name: const ^char, name_len: size_t): bool
+begin
+	var i: size_t = 0
+	var item: pNode = nil
+
+	if en == nil or en^.kind <> NODE_ENUM_TYPE or name == nil or name_len == 0 then
+		return false
+	end
+	for i := 1 to en^.enum_type.count do
+		item := en^.enum_type.elements[i - 1]
+		if item <> nil and item^.kind == NODE_ENUM_ITEM and
+				item^.enum_item.name <> nil and
+				item^.enum_item.name_len == name_len and
+				memcmp(item^.enum_item.name, name, name_len) == 0 then
+			return true
+		end
+	end
+	return false
+end semantic_enum_body_named
+
+
+(*
+ * Hang every valued enumerator on the imported enum.
+ * A name the unit imported also becomes that const's declaration.
+ * A name it did not import stays on the body, so the 0 .. 63 check
+ * still sees it. A second import leaves the item already built.
+ *)
+procedure semantic_mh_attach_enum_members(ctx: pTSemanticContext, m: MhModule)
+begin
+	var i: size_t = 0
+	var exp: const ^MhExport = nil
+	var csym: pTSymbol = nil
+	var osym: pTSymbol = nil
+	var item: pNode = nil
+	var tok: TToken
+	var en: pNode = nil
+	var int_ty: pTType = nil
+
+	if ctx == nil then
+		return
+	end
+	for i := 1 to m.count do
+		exp := @m.exports[i - 1]
+		if exp == nil or not exp^.has_const_value or not exp^.has_alias then
+			continue
+		end
+		if exp^.alias_.is_set or exp^.alias_.name == nil or exp^.alias_.name_len == 0 then
+			continue
+		end
+		osym := symtab_lookup(ctx^.scope, exp^.alias_.name, exp^.alias_.name_len)
+		if osym == nil then
+			osym := semantic_lookup_import_c_name(ctx, exp^.alias_.name, exp^.alias_.name_len)
+		end
+		if osym == nil or osym^.kind <> SYM_KIND_TYPE or osym^.decl == nil or
+				osym^.decl^.kind <> NODE_TYPE_DECL or
+				osym^.decl^.type_decl.enum_type == nil then
+			continue
+		end
+		en := osym^.decl^.type_decl.enum_type
+		if semantic_enum_body_named(en, exp^.name, exp^.name_len) then
+			continue
+		end
+		csym := symtab_lookup(ctx^.scope, exp^.name, exp^.name_len)
+		if csym == nil then
+			csym := semantic_lookup_import_c_name(ctx, exp^.name, exp^.name_len)
+		end
+		if csym <> nil and csym^.kind <> SYM_KIND_CONST then
+			continue
+		end
+		if csym <> nil and csym^.decl <> nil and csym^.decl^.kind == NODE_ENUM_ITEM then
+			continue
+		end
+
+		if csym <> nil and csym^.decl <> nil then
+			tok := csym^.decl^.token
+		else
+			tok := osym^.decl^.token
+		end
+		item := node_create(ctx^.arena, NODE_ENUM_ITEM, tok)
+		item^.enum_item.value := nil
+		item^.enum_item.value_known := true
+		item^.enum_item.int_value := exp^.const_value
+		if csym <> nil then
+			item^.enum_item.name := csym^.name
+			item^.enum_item.name_len := csym^.name_len
+			csym^.decl := item
+			int_ty := type_create_named(ctx^.arena, "integer", 7)
+			csym^.symbol_type := int_ty
+		else
+			item^.enum_item.name := semantic_arena_strndup(ctx^.arena, exp^.name, exp^.name_len)
+			item^.enum_item.name_len := exp^.name_len
+		end
+		arena_append_ptr(ctx^.arena,
+			(@en^.enum_type.elements) as ppvoid,
+			@en^.enum_type.count,
+			@en^.enum_type.capacity,
+			item)
+	end
+end semantic_mh_attach_enum_members
+
+
 (**
  * bind one .mh export into the current scope (listed import or 7a unit entry).
  *)
@@ -4029,6 +4645,17 @@ begin
 		if alias_ty <> nil then
 			sym^.symbol_type := alias_ty
 		end
+	end
+	if kind == SYM_KIND_CONST and exp^.has_alias and not exp^.has_const_value then
+		var cty: pTType = nil
+		cty := semantic_mh_make_type(ctx, @exp^.alias_)
+		if cty == nil then
+			semantic_error_at(loc, "semantic_bind_mh_export: cannot build const type")
+		end
+		sym^.symbol_type := cty
+	end
+	if exp^.kind == MH_KIND_ENUM then
+		semantic_mh_make_enum_decl(ctx, loc, sym, owned, bind_len)
 	end
 
 	if exp^.is_method and exp^.is_instance then
@@ -4114,6 +4741,7 @@ begin
 						bind_sym^.decl^.type_decl.struct_body, decl)
 				end
 			end
+			semantic_mh_attach_enum_members(ctx, m)
 
 			// Formals such as Point are names of this module. Resolve them
 			// while this scope is current. The program scope does not bind them.
@@ -4254,6 +4882,7 @@ begin
 				end
 			end
 		end
+		semantic_mh_attach_enum_members(ctx, m)
 
 		mh_module_free(@m)
 	else
@@ -4977,7 +5606,7 @@ begin
 		elsif field_callable then
 			// Oberon: call through field value; no auto-self / no receiver prepend
 			if n^.call.callee_expr == nil then
-				semantic_error_at(n, "semantic_resolve_call: integernal: missing field callee_expr")
+				semantic_error_at(n, "semantic_resolve_call: internal error: missing field callee_expr")
 			end
 			semantic_resolve_expr(ctx, n^.call.callee_expr)
 			n^.call.receiver_expr 		:= nil
@@ -5165,6 +5794,8 @@ begin
 					formal^.param.param_type <> nil then
 				semantic_maybe_upcast(ctx, n^.call.args[fi - 1],
 					formal^.param.param_type)
+				semantic_require_same_set(ctx, formal^.param.param_type,
+					n^.call.args[fi - 1], n^.call.args[fi - 1])
 				semantic_check_byref_actual(formal, n^.call.args[fi - 1])
 			end
 			formal_index := formal_index + 1
@@ -5339,6 +5970,8 @@ begin
 		case NODE_BINARY:
 			semantic_resolve_expr(ctx, n^.binary.left)
 			semantic_resolve_expr(ctx, n^.binary.right)
+			semantic_check_set_compare(ctx, n)
+			semantic_check_set_op(ctx, n)
 
 		case NODE_UNARY:
 			semantic_resolve_expr(ctx, n^.unary.operand)
@@ -5483,14 +6116,17 @@ begin
 			// no identifiers
 
 		case NODE_ARRAY_LITERAL:
-			// A folded CONST in a brace list must be bound, or C still names it.
+			// A name in a brace list must be bound, or C still spells it.
+			// Enum members are registered after file-scope initializers.
+			// Parentheses around a name use the same soft bind.
 			var i: size_t = 0
 
 			for i := 1 to n^.array_literal.count do
 				var elem: pNode = n^.array_literal.elements[i - 1]
+				var id: pNode = semantic_unwrap_paren(elem)
 
-				if elem <> nil and elem^.kind == NODE_IDENT then
-					semantic_bind_ident_if_known(ctx, elem)
+				if id <> nil and id^.kind == NODE_IDENT then
+					semantic_bind_ident_if_known(ctx, id)
 				else
 					semantic_resolve_expr(ctx, elem)
 				end
@@ -5512,7 +6148,153 @@ begin
 end semantic_resolve_expr
 
 
-(**
+(*
+ * Fixed array, including a written bound of 0. Not a slice or [*].
+ *)
+function semantic_fixed_array(ty: pTType): pTType
+begin
+	var view: pTType = nil
+
+	view := semantic_array_param_view(ty)
+	if view == nil or view^.is_slice or view^.is_incomplete or view^.is_pointer then
+		return nil
+	end
+	return view
+end semantic_fixed_array
+
+
+function semantic_elem_is_char(ty: pTType): bool
+begin
+	var el: pTType = ty
+
+	if el == nil then
+		return false
+	end
+	if el^.resolved_type <> nil then
+		el := el^.resolved_type
+	end
+	return semantic_type_name_is(el, "char", 4)
+end semantic_elem_is_char
+
+
+function semantic_unwrap_paren(n: pNode): pNode
+begin
+	var dn: pNode = n
+
+	while dn <> nil and dn^.kind == NODE_PAREN do
+		dn := dn^.paren.expr
+	end
+	return dn
+end semantic_unwrap_paren
+
+
+function semantic_is_hex(c: char): bool
+begin
+	return (c >= '0' and c <= '9') or (c >= 'a' and c <= 'f') or
+		(c >= 'A' and c <= 'F')
+end semantic_is_hex
+
+
+(*
+ * Characters in a string literal. Quotes and the implicit null are not counted.
+ * One escape is one character.
+ *)
+function semantic_string_chars(n: pNode): size_t
+begin
+	var s: const ^char = nil
+	var len: size_t = 0
+	var i: size_t = 0
+	var nchars: size_t = 0
+
+	if n == nil or n^.kind <> NODE_LITERAL or n^.token.kind <> TOK_STRING or
+			n^.token.start == nil or n^.token.length < 2 then
+		return 0
+	end
+	s := n^.token.start
+	len := n^.token.length
+	i := 1
+	while i + 1 < len do
+		if s[i] <> '\\' then
+			inc(nchars)
+			inc(i)
+		else
+			inc(nchars)
+			inc(i)
+			if i + 1 >= len then
+				break
+			end
+			if s[i] == 'x' or s[i] == 'X' then
+				inc(i)
+				if i + 1 < len and semantic_is_hex(s[i]) then
+					inc(i)
+				end
+				if i + 1 < len and semantic_is_hex(s[i]) then
+					inc(i)
+				end
+			elsif s[i] >= '0' and s[i] <= '7' then
+				inc(i)
+				if i + 1 < len and s[i] >= '0' and s[i] <= '7'  then
+					inc(i)
+					if i + 1 < len and s[i] >= '0' and s[i] <= '7' then
+						inc(i)
+					end
+				end
+			else
+				inc(i)
+			end
+		end
+	end
+	return nchars
+end semantic_string_chars
+
+
+(*
+ * A longer brace list is an error. A string in a fixed char array must 
+ * leave room for its trailing null. A shorter list is left fo codegen.
+ *)
+recursive procedure semantic_check_array_initializer(n: pNode, ty: pTType)
+begin
+	var arr: pTType = nil
+	var i: size_t = 0
+	var nchars: size_t = 0
+	var buf: array[192] of char
+
+	n := semantic_unwrap_paren(n)
+	arr := semantic_fixed_array(ty)
+	if arr == nil or n == nil then
+		return
+	end
+	if n^.kind == NODE_LITERAL and n^.token.kind == TOK_STRING and
+			semantic_elem_is_char(arr^.element_type) then
+		nchars := semantic_string_chars(n)
+		if nchars >= arr^.array_size then
+			snprintf(@buf[0], sizeof(buf),
+				"semantic_check_array_initializer: string initializer has %zu characters plus the trailing null; the array has %zu",
+				nchars, arr^.array_size)
+			semantic_error_at(n, buf)
+		end
+		return
+	end
+	if n^.kind <> NODE_ARRAY_LITERAL then
+		return
+	end
+	if n^.array_literal.count > arr^.array_size then
+		snprintf(@buf[0], sizeof(buf),
+			"semantic_check_array_initializer: brace initializer has %zu items; the array has %zu",
+			n^.array_literal.count, arr^.array_size)
+		semantic_error_at(n, buf)
+	end
+	if arr^.element_type == nil or not arr^.element_type^.is_array then
+		return
+	end
+	for i := 1 to n^.array_literal.count do
+		semantic_check_array_initializer(n^.array_literal.elements[i - 1],
+			arr^.element_type)
+	end
+end semantic_check_array_initializer
+
+
+(*
  * Register VAR / CONST / LET items from a declaration node.
  *)
 procedure semantic_register_var_decl(ctx: pTSemanticContext, decl: pNode, kind: SymbolKind)
@@ -5544,6 +6326,8 @@ begin
 
 	for i := 1 to count do
 		let item: pNode = items[i-1]
+		var set_ctor: bool = false
+
 		if item == nil or item^.var_item.name == nil or item^.var_item.name_len == 0 then
 			semantic_error_at(decl, "semantic_register_var_decl: declaration item has no name")
 		end
@@ -5566,9 +6350,29 @@ begin
 			end
 		end
 
-		// EXENDS: var p: Parent = child => upcast on initializer
+		// EXTENDS: var p: Parent = child => upcast on initializer
 		if item^.var_item.initializer <> nil and item^.var_item.item_type <> nil then
+			semantic_check_array_initializer(item^.var_item.initializer,
+				item^.var_item.item_type)
+		end
+		if item^.var_item.initializer <> nil and item^.var_item.item_type <> nil then
+			var brace: pNode = nil
+
 			semantic_maybe_upcast(ctx, item^.var_item.initializer, item^.var_item.item_type)
+
+			// File-scope strict is false: enum members are not in scope yet.
+			// semantic_rebind_decl_initializers checks those constructors.
+			semantic_note_set_ctor(ctx, item^.var_item.initializer,
+				item^.var_item.item_type, ctx^.enclosing_func <> nil)
+			brace := semantic_unwrap_paren(item^.var_item.initializer)
+			if brace <> nil and brace^.kind == NODE_ARRAY_LITERAL and
+					brace^.array_literal.is_set_ctor then
+				set_ctor := true
+			elsif semantic_set_view(item^.var_item.item_type) <> nil and
+					not semantic_sets_same(item^.var_item.item_type,
+						semantic_type_of_expr(ctx, item^.var_item.initializer)) then
+				semantic_error_at(item, "semantic_require_same_set: set types differ")
+			end
 		end
 
 		if decl^.kind == NODE_VAR_DECL and decl^.var_decl.is_extern then
@@ -5580,7 +6384,9 @@ begin
 		end
 
 		// Fold compile-time CONST values (needed for array[LIMIT], case, etc.)
-		if kind == SYM_KIND_CONST and item^.var_item.initializer <> nil then
+		// if kind == SYM_KIND_CONST and item^.var_item.initializer <> nil then
+		// A set constructor is not an integer. The C object keeps the shifts.
+		if kind == SYM_KIND_CONST and item^.var_item.initializer <> nil and not set_ctor then
 			var csym: pTSymbol = nil
 			var cval: integer = 0
 			csym := symtab_lookup_current(ctx^.scope, item^.var_item.name, item^.var_item.name_len)
@@ -5815,6 +6621,12 @@ begin
 				var lhs_ty: pTType = nil
 				lhs_ty := semantic_type_of_expr(ctx, n^.binary.left)
 				semantic_maybe_upcast(ctx, n^.binary.right, lhs_ty)
+				if semantic_set_view(lhs_ty) <> nil then
+					if n^.binary.op <> TOK_COLON_EQ then
+						semantic_error_at(n, "semantic_resolve_stmt: set assignment is :=")
+					end
+					semantic_require_same_set(ctx, lhs_ty, n^.binary.right, n)
+				end
 				if semantic_expr_is_slice_struct(n^.binary.left) then
 					if n^.binary.op <> TOK_COLON_EQ then
 						semantic_error_at(n, "semantic_resolve_stmt: slice value assignment is :=")
@@ -5904,6 +6716,7 @@ begin
 						end
 					end
 					semantic_maybe_upcast(ctx, n^.ret.expr, ret_ty)
+					semantic_require_same_set(ctx, ret_ty, n^.ret.expr, n^.ret.expr)
 					semantic_require_slice_copy(ctx, ret_ty, n^.ret.expr)
 				end
 			end
@@ -6207,7 +7020,8 @@ end semantic_restamp_resolved_types
 
 (* 
  * File-scope brace lists are resolved before enum members exist.
- * Bind them again so an exported enumerator uses its C name.
+ * Bind them again so an exported enumerator uses its C name,
+ * then check a SET OF constructor now that those names exist.
  *)
 procedure semantic_rebind_decl_initializers(ctx: pTSemanticContext, root: pNode)
 begin
@@ -6242,6 +7056,8 @@ begin
 			item := items[j - 1]
 			if item <> nil and item^.var_item.initializer <> nil then
 				semantic_resolve_expr(ctx, item^.var_item.initializer)
+				semantic_note_set_ctor(ctx, item^.var_item.initializer,
+					item^.var_item.item_type, true)
 			end
 		end
 	end

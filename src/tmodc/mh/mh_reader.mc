@@ -31,8 +31,9 @@ const MH_COMPLETENESS_OPAQUE:		MhCompleteness = 2
 
 (**
  * Type-spec [const] [^] Name [width] [suffix]
- * | [const] [^] array suffix of type-spec.
- * name points into the .mh source. element is malloc'd when is_array. 
+ * | [const] [^] array suffix of type-spec
+ * | [const] set of type-spec
+ * name points into the .mh source. element is malloc'd when is_array or is_set.
  *)
 export type MhTypeSpec = struct
 	is_const: 		bool
@@ -40,6 +41,7 @@ export type MhTypeSpec = struct
 	is_array:		bool
 	is_slice: 		bool 			// [] . A written 0 is size 0 and false.
 	is_incomplete: 	bool 			// [*]. No count.
+	is_set: 		bool 			// set of Name. The element is that name.
 	array_size:		size_t 			// 0 = slice or written 0. Meaningful when is_array.
 	name:			^char
 	name_len: 		size_t
@@ -102,8 +104,9 @@ export type MhExport = struct
 
 	// Optional alias RHS: export type Name complete <type-spec>
 	has_alias: 			bool
-	alias_:				MhTypeSpec	
-	// export const Name complete <integer>. Absent for enum members and non-integers.
+	alias_:				MhTypeSpec
+	// export const Name complete <integer>.
+	// A set const is "complete set of Name" in alias_, and has no integer.
 	has_const_value: 	bool
 	const_value: 		int
 end
@@ -978,6 +981,7 @@ begin
 	spec^.is_array := false
 	spec^.is_slice := false
 	spec^.is_incomplete := false
+	spec^.is_set := false
 	spec^.array_size := 0
 	spec^.name := nil
 	spec^.name_len := 0
@@ -1015,6 +1019,7 @@ begin
 	spec^.is_incomplete := is_incomplete
 	spec^.array_size := bound_
 	spec^.is_pointer := false
+	spec^.is_set := false
 	spec^.is_const := el^.is_const
 	spec^.name := nil
 	spec^.name_len := 0
@@ -1080,6 +1085,7 @@ end mh_parse_array_suffix
 
 (*
  * type-spec = [const] [^] array suffix of type-spec
+ * 			 | [const] set of type-spec
  * 			 | [const] [^] indent [width] [suffix]
  * Multi-word C types stay one span. '[' ends that span.
  *)
@@ -1103,6 +1109,18 @@ begin
 	end
 	if mh_match_char(p, end_, '^') then
 		out^.is_pointer := true
+	end
+
+	if mh_match_word(p, end_, "set") then
+		if out^.is_pointer then
+			mh_fatal(path, line_no, "mh_parse_type_spec: a set type is not a pointer")
+		end
+		if not mh_match_word(p, end_, "of") then
+			mh_fatal(path, line_no, "mh_parse_type_spec: expected 'of' after set")
+		end
+		out^.is_set := true
+		out^.element := mh_type_spec_alloc(path, line_no)
+		return mh_parse_type_spec(path, line_no, p, end_, out^.element)
 	end
 
 	if mh_match_word(p, end_, "array") then
@@ -1171,7 +1189,7 @@ end mh_parse_type_spec
 
 (*
  * formal [ var | ref | const ] type-spec | "..."
- * A leading const followed by '^' is type-level and is reparsed.
+ * A leading const followed by '^' or 'set' is type-level and is reparsed.
  * Any other leading const is CONST mode.
  *)
 function mh_parse_formal(path: const ^char, line_no: size_t,
@@ -1384,6 +1402,7 @@ begin
 			fields[count].spec.is_pointer := false
 			fields[count].spec.is_array := false
 			fields[count].spec.is_slice := false
+			fields[count].spec.is_set := false
 			fields[count].spec.array_size := 0
 			fields[count].spec.name := nil
 			fields[count].spec.name_len := 0
@@ -1469,7 +1488,8 @@ end mh_parse_field_list
 
 
 (*
- * Optional integer after "export const Name complete". Enum lines omit it.
+ * Optional integer after "export const Name complete". 
+ * A folded const. An enumerator owner is parsed by mh_parse_const_tail.
  *)
 procedure mh_parse_optional_const_value(path: const ^char, line_no: size_t,
 		p: ^pchar, end_: pchar, exp: ^MhExport)
@@ -1492,6 +1512,45 @@ begin
 	exp^.has_const_value := true
 	exp^.const_value := v as int
 end mh_parse_optional_const_value
+
+
+(*
+ * Const tail: <integer> | set of Name | Onwer <integer> | nothing.
+ * Owner <integer> is an enumerator. value_known is false on a template.
+ * so those lines still end at complete.
+ *)
+procedure mh_parse_const_tail(path: const ^char, line_no: size_t,
+		p: ^pchar, end_: pchar, exp: ^MhExport)
+begin
+	var save: ^char = nil
+	var owner: ^char = nil
+	var owner_len: size_t = 0
+
+	mh_skip_ws(p, end_)
+	if p^ >= end_ then
+		return
+	end
+	if p^^ == '.' or isdigit(p^^ as int) then
+		mh_parse_optional_const_value(path, line_no, p, end_, exp)
+		return
+	end
+	save := p^
+	if mh_match_word(p, end_, "set") then
+		p^ := save
+		mh_parse_alias_rhs(path, line_no, p, end_, exp)
+		return
+	end
+	if not mh_read_ident(p, end_, @owner, @owner_len) then
+		mh_fatal(path, line_no, "mh_parse_const_tail: expected enumerator owner")
+	end
+	exp^.alias_.name := owner
+	exp^.alias_.name_len := owner_len
+	exp^.has_alias := true
+	mh_parse_optional_const_value(path, line_no, p, end_, exp)
+	if not exp^.has_const_value then
+		mh_fatal(path, line_no, "mh_parse_const_tail: expected integer after enumerator owner")
+	end
+end mh_parse_const_tail
 
 
 procedure mh_parse_export_line(path: const ^char, line_no: size_t, line: ^char, m: ^MhModule)
@@ -1619,7 +1678,7 @@ begin
 		end
 	end
 	if kind == MH_KIND_CONST then
-		mh_parse_optional_const_value(path, line_no, @p, end_, @exp)
+		mh_parse_const_tail(path, line_no, @p, end_, @exp)
 	end
 
 	mh_module_add(m, exp)

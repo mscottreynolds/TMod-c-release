@@ -210,16 +210,57 @@ end mh_array_suffix_form
 
 
 (*
- * [const] [^] Name [width] [array-suffix]
+ * One resolved type step. A pointer o an array is not a set value.
+ * A const typed as a set alias uses this so the export line names the enum.
+ *)
+function mh_set_view(t: const ^TType): const ^TType
+begin
+	var seen: const ^TType = t
+
+	if seen == nil then
+		return nil
+	end
+	if seen^.resolved_type <> nil and seen^.resolved_type^.is_set then
+		seen := seen^.resolved_type
+	elsif not seen^.is_set then
+		return nil
+	end
+	if seen^.is_pointer or seen^.is_array then
+		return nil
+	end
+	return seen
+end mh_set_view
+
+
+(*
+ * [const] set of type-spec
+ * | [const] [^] Name [width] [array-suffix]
  * | [const] [^] array [array-suffix] of type-spec
- * Peel a nameless node onto resolved_type. An array peels only onto an array.
- * so the [] is kept. A named alias stays the name.
+ * A sset is spelled before the nameless peel, so the element stays as written.
+ * A named alias stays the name. Peel a nameless node onto resolved_type.
+ * An array peels only onto an array, so the [] is kept.
  *)
 recursive procedure mh_append_type_spec(out: ^DynBuf, t: const ^TType)
 begin
 	var ty: const ^TType = t
 
 	if out == nil or ty == nil then
+		return
+	end
+	if ty^.is_set then
+		if ty^.is_pointer then
+			fprintf(stderr, "FATAL ERROR: mh_append_type_spec: a set type is not a pointer\n")
+			exit(1)
+		end
+		if ty^.element_type == nil then
+			fprintf(stderr, "FATAL ERROR: mh_append_type_spec: set type has no element\n")
+			exit(1)
+		end
+		if ty^.is_const then
+			dynbuf_append(out, "const ")
+		end
+		dynbuf_append(out, "set of ")
+		mh_append_type_spec(out, ty^.element_type)
 		return
 	end
 	if (ty^.name == nil or ty^.name_len == 0) and ty^.resolved_type <> nil then
@@ -547,7 +588,8 @@ begin
 end mh_emit_export_proc
 
 
-procedure mh_emit_export_enum_members(out: ^DynBuf, en: const ^TNode)
+procedure mh_emit_export_enum_members(out: ^DynBuf, en: const ^TNode,
+		owner: const ^char, owner_len: size_t)
 begin
 	var i: size_t = 0
 	var item: pNode = nil
@@ -564,6 +606,15 @@ begin
 		dynbuf_append(out, "export const ")
 		mh_append_ident(out, item^.enum_item.name, item^.enum_item.name_len)
 		dynbuf_append(out, " complete")
+		if item^.enum_item.value_known and owner <> nil and owner_len > 0 then
+			var num: array[32] of char
+
+			dynbuf_append_char(out, ' ')
+			mh_append_ident(out, owner, owner_len)
+			dynbuf_append_char(out, ' ')
+			snprintf(@num[0], sizeof(num), "%d", item^.enum_item.int_value)
+			dynbuf_append(out, num)
+		end
 		dynbuf_append_char(out, '\n')
 	end
 end mh_emit_export_enum_members
@@ -582,7 +633,8 @@ begin
 		mh_append_ident(out, n^.type_decl.name, n^.type_decl.name_len)
 		dynbuf_append(out, " complete")
 		dynbuf_append_char(out, '\n')
-		mh_emit_export_enum_members(out, n^.type_decl.enum_type)
+		mh_emit_export_enum_members(out, n^.type_decl.enum_type,
+			n^.type_decl.name, n^.type_decl.name_len)
 		return
 	end
 
@@ -634,6 +686,13 @@ begin
 			dynbuf_append_char(out, ' ')
 			snprintf(num, sizeof(num), "%d", item^.resolved_sym^.const_value as int)
 			dynbuf_append(out, num)
+		elsif n^.kind == NODE_CONST_DECL or n^.kind == NODE_LET_DECL then
+			var view: const ^TType = mh_set_view(item^.var_item.item_type)
+
+			if view <> nil then
+				dynbuf_append_char(out, ' ')
+				mh_append_type_spec(out, view)
+			end
 		end
 		dynbuf_append_char(out, '\n')
 	end
