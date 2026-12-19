@@ -311,11 +311,16 @@ install:
 
 # Uninstall from INSTALL_DIR
 uninstall:
-	@rm -v $(INSTALL_DIR)/modc
+	@rm -v $(INSTALL_DIR)/tmodc
 	@rm -v $(INSTALL_DIR)/modc.$(VERSION)
-	@rm -v $(INSTALL_DIR)/grammar.md
-	@rm -v $(INSTALL_DIR)/README.md
+	@rm -v $(INSTALL_DIR)/docs/language-report.md
+	@rm -v $(INSTALL_DIR)/docs/parameter-passing.md
+	@rm -v $(INSTALL_DIR)/docs/syntax-ebnf.md
+	@rm -v $(INSTALL_DIR)/changelog.md
+	@rm -v $(INSTALL_DIR)/CURRENT.md
 	@rm -v $(INSTALL_DIR)/LICENSE.md
+	@rm -v $(INSTALL_DIR)/README.md
+	@rmdir $(INSTALL_DIR)/docs
 	@rmdir $(INSTALL_DIR)
 	@echo "uninstall complete"
 

@@ -177,7 +177,7 @@ TMod-c compiles using C11 standards without any dependencies. Compiler chains re
 Host C compiler is **`CC`** in the one `Makefile` (default **gcc**). Clang and tcc use the same file:
 
 ```bash
-make help						  # To list options.
+make help                         # To list options.
 make                              # gcc (default)
 make clean && make CC=clang       # clang
 make clean && make CC=tcc         # tcc
@@ -190,4 +190,22 @@ gcc -std=c11 -o hello hello.c     # or $(CC); generated C is C11
 
 `make clean` before changing `CC` so objects in `build/c` are not mixed.
 
+Install
 ---
+To install to `/usr/local/tmodc`, from the source directory containing `Makefile`:
+
+```bash
+make dist
+sudo make INSTALL_DIR=/usr/local/tmodc install
+/usr/local/tmodc/tmodc -v
+```
+
+Default install directory is `/opt/tmodc/`
+
+Uninstall
+---
+To uninstall from `/usr/local/tmodc`, from the source directory containing `Makefile`:
+
+```bash
+sudo make INSTALL_DIR=/usr/local/tmodc uninstall
+```
