@@ -2393,7 +2393,7 @@ end emit_let_ident
 
 (**
  * True when this TYPE is emitted in the header (for_header) or in the .c.
- * Matches thehistorical split: exported types go to the header, and a
+ * Matches the historical split: exported types go to the header, and a
  * non-exported portable rebind (integer / cardinal / real / string) does too.
  *)
 export function codegen_type_in_file(n: const ^TNode, for_header: bool): bool

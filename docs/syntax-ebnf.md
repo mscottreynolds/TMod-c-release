@@ -238,13 +238,17 @@ extern-var-decl  = extern-prefix "VAR" var-item { "," var-item } EOS ;
 extern-proc-decl = extern-prefix "PROCEDURE" identifier formal-parameters EOS ;
 extern-func-decl = extern-prefix "FUNCTION" identifier formal-parameters EOS ;
 
-method-prototype = [ "RECURSIVE" ] ( "PROCEDURE" | "FUNCTION" )
+method-prototype = ( [ "INFIX" ] [ "RECURSIVE" ] | [ "RECURSIVE" ] [ "INFIX" ] )
+    ( "PROCEDURE" | "FUNCTION" )
     method-name formal-parameters [ "FORWARD" ] EOS ;
-    
-    (* [ "FORWARD" ] stays optional in the grammar.
+
+    (* INFIX and RECURSIVE may appear in either order. Each keyword once.
+       INFIX (0.29.1.295) is an instance method with one formal after the
+       receiver. The infix spelling p name q requires that tag.
+       [ "FORWARD" ] stays optional in the grammar.
        As of 0.27.6.237 a later top-level procedure or function may be
        called without it. EXTERN, and a forward with no body, stay prototypes.
-       Language Report §4.4. *)
+       Language Report §4.4 and §8.3. *)
 
 (* A declaration writes one type name before "::". *)
 method-name = [ type-identifier "::" ] identifier ;
@@ -428,8 +432,14 @@ logical-and-expression = equality-expression { "AND" equality-expression } ;
 equality-expression = relational-expression { equality-op relational-expression } ;
 equality-op = "==" | "!=" | "<>" ;          (* "<>" is the same as "!=". On a set, both sides are that set (0.29.1.290). A brace takes the other operand's set type. *)
 
-relational-expression = shift-expression { relational-op shift-expression } ;
+relational-expression = infix-expression { relational-op infix-expression } ;
 relational-op = "<" | ">" | "<=" | ">=" | "IN" ;  (* IN: SET OF membership (0.29.1.291). Not a type guard. FOR does not read IN. *)
+
+infix-expression = shift-expression { identifier shift-expression } ;
+    (* One argument besides the receiver. Left-associative.
+       Looser than the shifts. Tighter than the comparisons, IN, AND, and OR.
+       The identifier is an INFIX instance method (0.29.1.295).
+       p.add(q) does not use this production. *)
 
 shift-expression = additive-expression { shift-op additive-expression } ;
 shift-op = "<<" | ">>" ;
@@ -550,6 +560,7 @@ keyword = "AND" | "ARRAY" | "AS" | "ASSERT" | "BEGIN" | "BOUND" | "BREAK" | "BY"
         "ELSIF" | "END" |
         "ENSURE" | "ENUM" | "EXPORT" | "EXTENDS" | "EXTERN"| "FALSE" | "FOR" |
         "FORWARD" | "FROM" | "FUNCTION" | "HEADER" | "IF" | "IMPORT" | "IN" | "INC" |
+        "INFIX" |
         "INVARIANT" | "LET" | "LOOP" | "MOD" | "MODULE" | "NIL" | "NOT" | "OF" |
         "OPAQUE" | "OR" | "PACKED" | "POINTER" | "PROCEDURE" | "PROGRAM" |
         "RECURSIVE" | "REF" | "REPEAT" | "REQUIRE" | "RETURN" | "SET" | "SIZEOF" |

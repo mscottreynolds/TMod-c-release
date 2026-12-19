@@ -4156,6 +4156,7 @@ begin
 	decl^.proc_decl.body := nil
 	decl^.proc_decl.is_exported := false
 	decl^.proc_decl.is_recursive := false
+	decl^.proc_decl.is_infix := exp^.is_infix
 	decl^.proc_decl.is_extern := exp^.is_extern
 	decl^.proc_decl.is_forward := false
 	decl^.proc_decl.is_function := (kind == SYM_KIND_FUNC)
@@ -5752,6 +5753,18 @@ begin
 			"semantic_resolve_call: direct recursion requires RECURSIVE")
 	end
 
+	// p name q requires INFIX on the completing declaration.
+	// p.name(q) does not set is_infix.
+	if n^.call.is_infix then
+		if sym == nil or sym^.decl == nil or
+				(sym^.decl^.kind <> NODE_PROC_DECL and
+					sym^.decl^.kind <> NODE_FUNC_DECL) or
+				not sym^.decl^.proc_decl.is_infix then
+			semantic_error_at(n,
+				"semantic_resolve_call: infix call requires INFIX")
+		end
+	end
+
 	// Named procedure: its declaration. Method-typed variables or callable
 	// field: that method type's formals. The field path left the node in mt.
 	pl := nil
@@ -6954,6 +6967,7 @@ begin
 	decl^.proc_decl.body := nil
 	decl^.proc_decl.is_exported := true
 	decl^.proc_decl.is_recursive := false
+	decl^.proc_decl.is_infix := false
 	decl^.proc_decl.is_extern := false
 	decl^.proc_decl.is_forward := false
 	decl^.proc_decl.is_function := (nkind == NODE_FUNC_DECL)
@@ -6972,7 +6986,7 @@ end semantic_make_unit_entry_decl
 
 (*
  * Return types and top-level VAR/CONST/LET types are resolved in pass 1,
- * before exported symbols receive c_nmae. Copy that spelling onto them.
+ * before exported symbols receive c_name. Copy that spelling onto them.
  *)
 procedure semantic_restamp_resolved_types(ctx: pTSemanticContext, root: pNode)
 begin
@@ -7651,6 +7665,33 @@ begin
 end
 
 
+(*
+ * INFIX is an instance method with one formal after the receiver.
+ * Checked on every tagged declaration, including FORWARD and EXTERN.
+ *)
+procedure semantic_check_infix_decl(ctx: pTSemanticContext, decl: pNode)
+begin
+	var pl: pNode = nil
+
+	if decl == nil or not decl^.proc_decl.is_infix then
+		return
+	end
+	if decl^.kind <> NODE_PROC_DECL and decl^.kind <> NODE_FUNC_DECL then
+		return
+	end
+	if not semantic_method_is_instance(ctx, decl) then
+		semantic_error_at(decl,
+			"semantic_check_infix_decl: INFIX requires an instance method")
+	end
+	pl := decl^.proc_decl.params
+	if pl == nil or pl^.kind <> NODE_PARAM_LIST or
+			pl^.param_list.count <> 2 or pl^.param_list.has_ellipsis then
+		semantic_error_at(decl,
+			"semantic_check_infix_decl: INFIX requires one parameter after the receiver")
+	end
+end semantic_check_infix_decl
+
+
 (**
  * Register one top-level (or scope-level) declaration.
  *)
@@ -7722,6 +7763,7 @@ begin
 					semantic_define_or_complete_forward(ctx, SYM_KIND_PROC, sym.name, sym.length,
 						decl^.proc_decl.return_type, decl, decl^.proc_decl.is_exported)
 				end
+				semantic_check_infix_decl(ctx, decl)
 			end
 
 		case NODE_FUNC_DECL:
@@ -7747,6 +7789,7 @@ begin
 					semantic_define_or_complete_forward(ctx, SYM_KIND_FUNC, sym.name, sym.length,
 						decl^.proc_decl.return_type, decl, decl^.proc_decl.is_exported)
 				end
+				semantic_check_infix_decl(ctx, decl)
 			end
 
 		case NODE_DOC_COMMENT, NODE_PREPROCESSOR, NODE_IMPORT:

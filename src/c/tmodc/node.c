@@ -285,8 +285,8 @@ void tmodc__node__node_print(const tmodc__node__TNode* n, int indent)
             }
             printf("\n");
             {
-                const size_t __for_end_l807_c7 = (((*(n)).program_decl).param_count);
-                for (size_t i = 1; i <= __for_end_l807_c7; i++)
+                const size_t __for_end_l809_c7 = (((*(n)).program_decl).param_count);
+                for (size_t i = 1; i <= __for_end_l809_c7; i++)
                 {
                     {
                         tmodc__node__node_print(((*(n)).program_decl).params[i - 1], indent + 1);
@@ -294,8 +294,8 @@ void tmodc__node__node_print(const tmodc__node__TNode* n, int indent)
                 }
             }
             {
-                const size_t __for_end_l812_c7 = (((*(n)).program_decl).count);
-                for (size_t i = 1; i <= __for_end_l812_c7; i++)
+                const size_t __for_end_l814_c7 = (((*(n)).program_decl).count);
+                for (size_t i = 1; i <= __for_end_l814_c7; i++)
                 {
                     {
                         tmodc__node__node_print(((*(n)).program_decl).decls[i - 1], indent + 1);
@@ -365,8 +365,8 @@ void tmodc__node__node_print(const tmodc__node__TNode* n, int indent)
             }
             printf("\n");
             {
-                const size_t __for_end_l861_c7 = (((*(n)).var_decl).count);
-                for (size_t i = 1; i <= __for_end_l861_c7; i++)
+                const size_t __for_end_l863_c7 = (((*(n)).var_decl).count);
+                for (size_t i = 1; i <= __for_end_l863_c7; i++)
                 {
                     {
                         const tmodc__node__TNode* item = ((*(n)).var_decl).items[i - 1];
@@ -464,8 +464,8 @@ void tmodc__node__node_print(const tmodc__node__TNode* n, int indent)
                 }
                 printf("\n");
                 {
-                    const size_t __for_end_l936_c8 = (((*(struct_body)).struct_decl).field_count);
-                    for (size_t i = 1; i <= __for_end_l936_c8; i++)
+                    const size_t __for_end_l938_c8 = (((*(struct_body)).struct_decl).field_count);
+                    for (size_t i = 1; i <= __for_end_l938_c8; i++)
                     {
                         {
                             tmodc__node__node_print(((*(struct_body)).struct_decl).fields[i - 1], indent + 1);
@@ -508,8 +508,8 @@ void tmodc__node__node_print(const tmodc__node__TNode* n, int indent)
                 tmodc__node__TNode* en = ((*(n)).type_decl).enum_type;
                 printf("ENUM\n");
                 {
-                    const size_t __for_end_l962_c8 = (((*(en)).enum_type).count);
-                    for (size_t i = 1; i <= __for_end_l962_c8; i++)
+                    const size_t __for_end_l964_c8 = (((*(en)).enum_type).count);
+                    for (size_t i = 1; i <= __for_end_l964_c8; i++)
                     {
                         {
                             tmodc__node__node_print(((*(en)).enum_type).elements[i - 1], indent + 1);
@@ -547,8 +547,8 @@ void tmodc__node__node_print(const tmodc__node__TNode* n, int indent)
             print_kind_line_column(n, kind_name);
             printf("\n");
             {
-                const size_t __for_end_l985_c7 = (((*(n)).enum_type).count);
-                for (size_t i = 1; i <= __for_end_l985_c7; i++)
+                const size_t __for_end_l987_c7 = (((*(n)).enum_type).count);
+                for (size_t i = 1; i <= __for_end_l987_c7; i++)
                 {
                     {
                         tmodc__node__node_print(((*(n)).enum_type).elements[i - 1], indent + 1);
@@ -599,8 +599,8 @@ void tmodc__node__node_print(const tmodc__node__TNode* n, int indent)
             }
             printf("\n");
             {
-                const size_t __for_end_l1020_c7 = (((*(n)).struct_decl).field_count);
-                for (size_t i = 1; i <= __for_end_l1020_c7; i++)
+                const size_t __for_end_l1022_c7 = (((*(n)).struct_decl).field_count);
+                for (size_t i = 1; i <= __for_end_l1022_c7; i++)
                 {
                     {
                         tmodc__node__node_print(((*(n)).struct_decl).fields[i - 1], indent + 1);
@@ -640,8 +640,8 @@ void tmodc__node__node_print(const tmodc__node__TNode* n, int indent)
             }
             printf("\n");
             {
-                const size_t __for_end_l1046_c7 = (((*(n)).array_literal).count);
-                for (size_t i = 1; i <= __for_end_l1046_c7; i++)
+                const size_t __for_end_l1048_c7 = (((*(n)).array_literal).count);
+                for (size_t i = 1; i <= __for_end_l1048_c7; i++)
                 {
                     {
                         tmodc__node__node_print(((*(n)).array_literal).elements[i - 1], indent + 1);
@@ -733,6 +733,10 @@ void tmodc__node__node_print(const tmodc__node__TNode* n, int indent)
             {
                 printf("RECURSIVE ");
             }
+            if (((*(n)).proc_decl).is_infix)
+            {
+                printf("INFIX ");
+            }
             if (((*(n)).proc_decl).is_function)
             {
                 printf("FUNCTION ");
@@ -792,8 +796,8 @@ void tmodc__node__node_print(const tmodc__node__TNode* n, int indent)
             }
             printf("\n");
             {
-                const size_t __for_end_l1170_c7 = (((*(n)).block).require_count);
-                for (size_t i = 1; i <= __for_end_l1170_c7; i++)
+                const size_t __for_end_l1176_c7 = (((*(n)).block).require_count);
+                for (size_t i = 1; i <= __for_end_l1176_c7; i++)
                 {
                     {
                         print_line_column(n);
@@ -804,8 +808,8 @@ void tmodc__node__node_print(const tmodc__node__TNode* n, int indent)
                 }
             }
             {
-                const size_t __for_end_l1177_c7 = (((*(n)).block).count);
-                for (size_t i = 1; i <= __for_end_l1177_c7; i++)
+                const size_t __for_end_l1183_c7 = (((*(n)).block).count);
+                for (size_t i = 1; i <= __for_end_l1183_c7; i++)
                 {
                     {
                         tmodc__node__node_print(((*(n)).block).stmts[i - 1], indent + 1);
@@ -813,8 +817,8 @@ void tmodc__node__node_print(const tmodc__node__TNode* n, int indent)
                 }
             }
             {
-                const size_t __for_end_l1182_c7 = (((*(n)).block).ensure_count);
-                for (size_t i = 1; i <= __for_end_l1182_c7; i++)
+                const size_t __for_end_l1188_c7 = (((*(n)).block).ensure_count);
+                for (size_t i = 1; i <= __for_end_l1188_c7; i++)
                 {
                     {
                         print_line_column(n);
@@ -885,8 +889,8 @@ void tmodc__node__node_print(const tmodc__node__TNode* n, int indent)
                 tmodc__node__node_print(((*(n)).while_stmt).bound_expr, indent + 2);
             }
             {
-                const size_t __for_end_l1238_c7 = (((*(n)).while_stmt).invariant_count);
-                for (size_t i = 1; i <= __for_end_l1238_c7; i++)
+                const size_t __for_end_l1244_c7 = (((*(n)).while_stmt).invariant_count);
+                for (size_t i = 1; i <= __for_end_l1244_c7; i++)
                 {
                     {
                         print_line_column(n);
@@ -910,8 +914,8 @@ void tmodc__node__node_print(const tmodc__node__TNode* n, int indent)
             tmodc__node__node_print(((*(n)).for_stmt).start_, indent + 1);
             tmodc__node__node_print(((*(n)).for_stmt).end_, indent + 1);
             {
-                const size_t __for_end_l1262_c7 = (((*(n)).for_stmt).invariant_count);
-                for (size_t i = 1; i <= __for_end_l1262_c7; i++)
+                const size_t __for_end_l1268_c7 = (((*(n)).for_stmt).invariant_count);
+                for (size_t i = 1; i <= __for_end_l1268_c7; i++)
                 {
                     {
                         print_line_column(n);
@@ -940,8 +944,8 @@ void tmodc__node__node_print(const tmodc__node__TNode* n, int indent)
                 tmodc__node__node_print(((*(n)).repeat_until).bound_expr, indent + 2);
             }
             {
-                const size_t __for_end_l1286_c7 = (((*(n)).repeat_until).invariant_count);
-                for (size_t i = 1; i <= __for_end_l1286_c7; i++)
+                const size_t __for_end_l1292_c7 = (((*(n)).repeat_until).invariant_count);
+                for (size_t i = 1; i <= __for_end_l1292_c7; i++)
                 {
                     {
                         print_line_column(n);
@@ -974,8 +978,8 @@ void tmodc__node__node_print(const tmodc__node__TNode* n, int indent)
                 tmodc__node__node_print(((*(n)).loop_stmt).bound_expr, indent + 2);
             }
             {
-                const size_t __for_end_l1312_c7 = (((*(n)).loop_stmt).invariant_count);
-                for (size_t i = 1; i <= __for_end_l1312_c7; i++)
+                const size_t __for_end_l1318_c7 = (((*(n)).loop_stmt).invariant_count);
+                for (size_t i = 1; i <= __for_end_l1318_c7; i++)
                 {
                     {
                         print_line_column(n);
@@ -1042,6 +1046,10 @@ void tmodc__node__node_print(const tmodc__node__TNode* n, int indent)
             {
                 printf("<recv>:");
             }
+            if (((*(n)).call).is_infix)
+            {
+                printf("<infix> ");
+            }
             if (((*(n)).call).method_owner && ((*(n)).call).method_owner_len > 0)
             {
                 printf("'%.*s::%.*s', ( ", (int)((*(n)).call).method_owner_len, ((*(n)).call).method_owner, (int)((*(n)).call).name_len, ((*(n)).call).name);
@@ -1055,23 +1063,23 @@ void tmodc__node__node_print(const tmodc__node__TNode* n, int indent)
                 printf("?? ( ");
             }
             {
-                const size_t __for_end_l1373_c7 = (((*(n)).call).argc);
-                for (size_t i = 1; i <= __for_end_l1373_c7; i++)
+                const size_t __for_end_l1382_c7 = (((*(n)).call).argc);
+                for (size_t i = 1; i <= __for_end_l1382_c7; i++)
                 {
                     {
                         if (i > 1)
                         {
                             printf(", ");
                         }
-                        tmodc__node__TNode* arg_l1379_c12 = ((*(n)).call).args[i - 1];
-                        if ((*(arg_l1379_c12)).kind == tmodc__node__NODE_LITERAL)
+                        tmodc__node__TNode* arg_l1388_c12 = ((*(n)).call).args[i - 1];
+                        if ((*(arg_l1388_c12)).kind == tmodc__node__NODE_LITERAL)
                         {
-                            size_t len_l1382_c13 = (((*(arg_l1379_c12)).token).length > 30 ? (size_t)30 : ((*(arg_l1379_c12)).token).length);
-                            printf("'%.*s'", (int)len_l1382_c13, ((*(arg_l1379_c12)).token).start);
+                            size_t len_l1391_c13 = (((*(arg_l1388_c12)).token).length > 30 ? (size_t)30 : ((*(arg_l1388_c12)).token).length);
+                            printf("'%.*s'", (int)len_l1391_c13, ((*(arg_l1388_c12)).token).start);
                         }
-                        else if ((*(arg_l1379_c12)).kind == tmodc__node__NODE_IDENT)
+                        else if ((*(arg_l1388_c12)).kind == tmodc__node__NODE_IDENT)
                         {
-                            printf("%.*s", (int)((*(arg_l1379_c12)).token).length, ((*(arg_l1379_c12)).token).start);
+                            printf("%.*s", (int)((*(arg_l1388_c12)).token).length, ((*(arg_l1388_c12)).token).start);
                         }
                         else
                         {
@@ -1157,8 +1165,8 @@ void tmodc__node__node_print(const tmodc__node__TNode* n, int indent)
             }
             printf("\n");
             {
-                const size_t __for_end_l1448_c7 = (((*(n)).import_stmt).count);
-                for (size_t i = 1; i <= __for_end_l1448_c7; i++)
+                const size_t __for_end_l1457_c7 = (((*(n)).import_stmt).count);
+                for (size_t i = 1; i <= __for_end_l1457_c7; i++)
                 {
                     {
                         tmodc__node__node_print(((*(n)).import_stmt).items[i - 1], indent + 1);
@@ -1264,8 +1272,8 @@ void tmodc__node__node_print(const tmodc__node__TNode* n, int indent)
             print_kind_line_column(n, kind_name);
             if (((*(n)).token).length > 0 && ((*(n)).token).start != nil)
             {
-                size_t len_l1529_c12 = (((*(n)).token).length > 60 ? (size_t)60 : ((*(n)).token).length);
-                printf("'%.*s'", (int)len_l1529_c12, ((*(n)).token).start);
+                size_t len_l1538_c12 = (((*(n)).token).length > 60 ? (size_t)60 : ((*(n)).token).length);
+                printf("'%.*s'", (int)len_l1538_c12, ((*(n)).token).start);
             }
             printf("\n");
         }
@@ -1280,8 +1288,8 @@ void tmodc__node__node_print(const tmodc__node__TNode* n, int indent)
             }
             printf("\n");
             {
-                const size_t __for_end_l1541_c7 = (((*(n)).param_list).count);
-                for (size_t i = 1; i <= __for_end_l1541_c7; i++)
+                const size_t __for_end_l1550_c7 = (((*(n)).param_list).count);
+                for (size_t i = 1; i <= __for_end_l1550_c7; i++)
                 {
                     {
                         tmodc__node__node_print(((*(n)).param_list).params[i - 1], indent + 1);
@@ -1326,8 +1334,8 @@ void tmodc__node__node_print(const tmodc__node__TNode* n, int indent)
             printf("\n");
             tmodc__node__node_print(((*(n)).switch_stmt).expr, indent + 1);
             {
-                const size_t __for_end_l1575_c7 = (((*(n)).switch_stmt).case_count);
-                for (size_t i = 1; i <= __for_end_l1575_c7; i++)
+                const size_t __for_end_l1584_c7 = (((*(n)).switch_stmt).case_count);
+                for (size_t i = 1; i <= __for_end_l1584_c7; i++)
                 {
                     {
                         tmodc__node__TSwitchCase* c = ((*(n)).switch_stmt).cases[i - 1];
@@ -1335,8 +1343,8 @@ void tmodc__node__node_print(const tmodc__node__TNode* n, int indent)
                         node_indent_dots(indent + 1);
                         printf("CASE\n");
                         {
-                            const size_t __for_end_l1583_c8 = ((*(c)).label_count);
-                            for (size_t j = 1; j <= __for_end_l1583_c8; j++)
+                            const size_t __for_end_l1592_c8 = ((*(c)).label_count);
+                            for (size_t j = 1; j <= __for_end_l1592_c8; j++)
                             {
                                 {
                                     tmodc__node__node_print((*(c)).labels[j - 1], indent + 2);
@@ -1351,8 +1359,8 @@ void tmodc__node__node_print(const tmodc__node__TNode* n, int indent)
             node_indent_dots(indent + 1);
             printf("ELSE\n");
             {
-                const size_t __for_end_l1595_c7 = (((*(n)).switch_stmt).else_label_count);
-                for (size_t k = 1; k <= __for_end_l1595_c7; k++)
+                const size_t __for_end_l1604_c7 = (((*(n)).switch_stmt).else_label_count);
+                for (size_t k = 1; k <= __for_end_l1604_c7; k++)
                 {
                     {
                         tmodc__node__node_print(((*(n)).switch_stmt).else_labels[k - 1], indent + 2);
@@ -1378,8 +1386,8 @@ void tmodc__node__node_print(const tmodc__node__TNode* n, int indent)
             printf("(%s)", tmodc__lexer__Lexer__TokenKind__to_string(((*(n)).token).kind));
             if (((*(n)).token).length > 0 && ((*(n)).token).start != nil)
             {
-                size_t len_l1612_c12 = (((*(n)).token).length > 32 ? (size_t)32 : ((*(n)).token).length);
-                printf("'%.*s'\n", (int)len_l1612_c12, ((*(n)).token).start);
+                size_t len_l1621_c12 = (((*(n)).token).length > 32 ? (size_t)32 : ((*(n)).token).length);
+                printf("'%.*s'\n", (int)len_l1621_c12, ((*(n)).token).start);
             }
             printf("\n");
         }

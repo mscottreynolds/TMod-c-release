@@ -678,11 +678,11 @@ bool tmodc__mh__mh_reader__mh_resolve_import_path(const char* source_path, const
         snprintf(out, out_cap, "%s%s", dir, &rel[0]);
     }
     /* return value captured before defers */
-    bool __ret_l726 = true;
+    bool __ret_l727 = true;
     /* DEFER cleanup (unwinding to function) */
     /* DEFER end */
     free(dir);
-    return __ret_l726;
+    return __ret_l727;
 }
 
 static void mh_module_grow(tmodc__mh__mh_reader__MhModule* m)
@@ -765,8 +765,8 @@ const tmodc__mh__mh_reader__MhExport* tmodc__mh__mh_reader__mh_module_find(const
                 return nil;
     }
     {
-        const size_t __for_end_l782_c5 = (((*m)).count);
-        for (i = 1; i <= __for_end_l782_c5; i++)
+        const size_t __for_end_l783_c5 = (((*m)).count);
+        for (i = 1; i <= __for_end_l783_c5; i++)
         {
             {
                 tmodc__mh__mh_reader__MhExport* exp = &((*m)).exports[i - 1];
@@ -802,15 +802,15 @@ void tmodc__mh__mh_reader__mh_module_free(tmodc__mh__mh_reader__MhModule* m)
     ((*m)).module_name = nil;
     ((*m)).module_name_len = 0;
     {
-        const size_t __for_end_l817_c5 = (((*m)).count);
-        for (i = 1; i <= __for_end_l817_c5; i++)
+        const size_t __for_end_l818_c5 = (((*m)).count);
+        for (i = 1; i <= __for_end_l818_c5; i++)
         {
             {
                 if ((((*m)).exports[i - 1]).formals != nil)
                 {
                     {
-                        const size_t __for_end_l820_c7 = ((((*m)).exports[i - 1]).formal_count);
-                        for (j = 1; j <= __for_end_l820_c7; j++)
+                        const size_t __for_end_l821_c7 = ((((*m)).exports[i - 1]).formal_count);
+                        for (j = 1; j <= __for_end_l821_c7; j++)
                         {
                             {
                                 mh_type_spec_free_tree(&((((*m)).exports[i - 1]).formals[j - 1]).spec);
@@ -824,8 +824,8 @@ void tmodc__mh__mh_reader__mh_module_free(tmodc__mh__mh_reader__MhModule* m)
                 if ((((*m)).exports[i - 1]).fields != nil)
                 {
                     {
-                        const size_t __for_end_l828_c7 = ((((*m)).exports[i - 1]).field_count);
-                        for (j = 1; j <= __for_end_l828_c7; j++)
+                        const size_t __for_end_l829_c7 = ((((*m)).exports[i - 1]).field_count);
+                        for (j = 1; j <= __for_end_l829_c7; j++)
                         {
                             {
                                 mh_type_spec_free_tree(&((((*m)).exports[i - 1]).fields[j - 1]).spec);
@@ -1580,6 +1580,7 @@ static void mh_parse_export_line(const char* path, size_t line_no, char* line, t
     tmodc__mh__mh_reader__MhExport exp = {0};
     char* owner = nil;
     size_t owner_len = 0;
+    bool is_infix = false;
     bool is_method = false;
     bool is_instance = false;
     if (!mh_match_word(&p, end_, "export"))
@@ -1589,6 +1590,10 @@ static void mh_parse_export_line(const char* path, size_t line_no, char* line, t
     if (mh_match_word(&p, end_, "extern"))
     {
         is_extern = true;
+    }
+    if (mh_match_word(&p, end_, "infix"))
+    {
+        is_infix = true;
     }
     if (mh_match_word(&p, end_, "procedure"))
     {
@@ -1621,6 +1626,10 @@ static void mh_parse_export_line(const char* path, size_t line_no, char* line, t
     else
     {
         mh_fatal(path, line_no, "mh_parse_export_line: expected export kind");
+    }
+    if (is_infix && kind != tmodc__mh__mh_exportkind__MH_KIND_PROCEDURE && kind != tmodc__mh__mh_exportkind__MH_KIND_FUNCTION)
+    {
+        mh_fatal(path, line_no, "mh_parse_export_line: infix requires procedure or function");
     }
     if (!mh_read_ident(&p, end_, &name, &name_len))
     {
@@ -1667,6 +1676,7 @@ static void mh_parse_export_line(const char* path, size_t line_no, char* line, t
     (exp).name_len = name_len;
     (exp).is_method = is_method;
     (exp).is_instance = is_instance;
+    (exp).is_infix = is_infix;
     (exp).method_owner = nil;
     (exp).method_owner_len = 0;
     if ((exp).name == nil)

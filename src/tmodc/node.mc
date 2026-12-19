@@ -226,6 +226,7 @@ export type TProcDecl = struct
 	body: 				^TNode 			// Block node
 	is_exported: 		bool
 	is_recursive: 		bool
+	is_infix:			bool 			// prefix INFIX: name may be used as p name q
 	is_extern: 			bool
 	is_forward: 		bool 			// postfix FORWARD - body later in unit
 	is_function: 		bool 			// True for FUNCTION, false for PROCEDURE
@@ -481,6 +482,7 @@ export type TCall = struct
 										// >0 folded count
 	receiver_slice: 	int 			// same encoding for the instance receiver
 	slice_temp: 		int 			// >0: this call is stored in __tmpc_svN before a slice formal
+	is_infix: 			bool 			// written p name q, not p.name(q)
 end
 
 (** Array indexing *)
@@ -1113,6 +1115,10 @@ begin
 				printf("RECURSIVE ")
 			end
 
+			if n.proc_decl.is_infix then
+				printf("INFIX ")
+			end
+
 			if n.proc_decl.is_function then
 				printf("FUNCTION ")
 				if n.proc_decl.method_owner and n.proc_decl.method_owner_len > 0 then
@@ -1358,6 +1364,9 @@ begin
 			print_kind_line_column(n, kind_name)
 			if n.call.receiver_expr <> nil then
 				printf("<recv>:")
+			end
+			if n.call.is_infix then
+				printf("<infix> ")
 			end
 			if n.call.method_owner and n.call.method_owner_len > 0 then
 				printf("'%.*s::%.*s', ( ",

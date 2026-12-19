@@ -587,7 +587,7 @@ end parse_param_list
 (**
  * Parse PROCEDURE or FUNCTION declaration.
  * Grammar:
- *      method-prototype = [ "RECURSIVE" ] ( "PROCEDURE" | "FUNCTION" )
+ *      method-prototype = [ "INFIX" ] [ "RECURSIVE" ] ( "PROCEDURE" | "FUNCTION" )
  *          qualified-method_name formal_parameters EOS ;
  *      qualified-method-name = type-identifier "::" identifier | identifier ;
  *
@@ -595,9 +595,10 @@ end parse_param_list
  *  function Counter::get(self: Counter): integer
  *
  * Returns NODE_PROC_DECL or NODE_FUNC_DECL.
- * Exits on fatal error.
+ * Exit on fatal error.
  *)
-export function parse_proc_or_func_decl(p: pParser, exported: bool, is_recursive: bool, is_extern: bool): pNode
+export function parse_proc_or_func_decl(p: pParser, exported: bool, is_recursive: bool,
+        is_extern: bool, is_infix: bool): pNode
 begin
     require p <> nil
 
@@ -613,6 +614,7 @@ begin
     n^.proc_decl.is_exported        := exported         // union struct
     n^.proc_decl.is_function        := is_function
     n^.proc_decl.is_recursive       := is_recursive
+    n^.proc_decl.is_infix           := is_infix
     n^.proc_decl.is_forward         := false
     n^.proc_decl.is_extern          := is_extern
     n^.proc_decl.method_owner       := nil

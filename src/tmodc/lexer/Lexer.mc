@@ -114,7 +114,6 @@ export type TokenKind = enum
 	TOK_KEYWORD_DEC,
 	TOK_KEYWORD_TYPE,
 	TOK_KEYWORD_AS,
-	// TOK_KEYWORD_TYPEDEF,
 	TOK_KEYWORD_CAST,
 	TOK_KEYWORD_DIV,
 	TOK_KEYWORD_MOD,
@@ -134,6 +133,7 @@ export type TokenKind = enum
 	TOK_KEYWORD_DEFER,
 	TOK_KEYWORD_DEBUG,
 	TOK_KEYWORD_RECURSIVE,
+	TOK_KEYWORD_INFIX,
 	TOK_KEYWORD_STRUCT,
 	TOK_KEYWORD_EXTENDS,
 	TOK_KEYWORD_UNION,
@@ -241,6 +241,7 @@ var keyword_table: array of TKeywordTable = {
 	{ "IMPORT",     TOK_KEYWORD_IMPORT     },
 	{ "IN",			TOK_KEYWORD_IN 		   },
 	{ "INC",        TOK_KEYWORD_INC        },
+	{ "INFIX",      TOK_KEYWORD_INFIX      },
 	{ "INVARIANT",  TOK_KEYWORD_INVARIANT  },
 	// { "IS", 		TOK_KEYWORD_IS 		   },
 	{ "LET",        TOK_KEYWORD_LET        },
@@ -1062,6 +1063,7 @@ begin
 		case TOK_KEYWORD_DEFER:     return "DEFER"
 		case TOK_KEYWORD_DEBUG:		return "DEBUG"
 		case TOK_KEYWORD_RECURSIVE: return "RECURSIVE"
+		case TOK_KEYWORD_INFIX: 	return "INFIX"
 		case TOK_KEYWORD_STRUCT:    return "STRUCT"
 		case TOK_KEYWORD_EXTENDS:   return "EXTENDS"
 		// case TOK_KEYWORD_DOUBLE:	return "DOUBLE"

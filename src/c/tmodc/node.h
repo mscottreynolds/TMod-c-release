@@ -394,6 +394,7 @@ typedef struct tmodc__node__TProcDecl {
     tmodc__node__TNode* body;
     bool is_exported;
     bool is_recursive;
+    bool is_infix;
     bool is_extern;
     bool is_forward;
     bool is_function;
@@ -692,6 +693,7 @@ typedef struct tmodc__node__TCall {
     int* slice_arg;
     int receiver_slice;
     int slice_temp;
+    bool is_infix;
 } tmodc__node__TCall;
 
 /** Array indexing */

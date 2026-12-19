@@ -111,7 +111,7 @@ void tmodc__codegen__codegen_common__emit_program_c_name(tmodc__dynbuf__pDynBuf 
     size_t i = 0;
     const char* path = nil;
     size_t path_len = 0;
-    if (out == nil || n == nil || (*(n)).kind != tmodc__node__NODE_PROGRAM)
+    if (out == nil || n == nil || (*(n)).kind != 0)
     {
                 return;
     }
@@ -225,11 +225,11 @@ tmodc__codegen__codegen_common__CodegenContext tmodc__codegen__codegen_common__c
     (child).parent_ctx = ctx;
     if (new_parent != nil)
     {
-        if ((*(new_parent)).kind == tmodc__node__NODE_PROC_DECL || (*(new_parent)).kind == tmodc__node__NODE_FUNC_DECL)
+        if ((*(new_parent)).kind == 4 || (*(new_parent)).kind == 5)
         {
             (child).enclosing_func = new_parent;
         }
-        if ((*(new_parent)).kind == tmodc__node__NODE_FOR || (*(new_parent)).kind == tmodc__node__NODE_WHILE || (*(new_parent)).kind == tmodc__node__NODE_REPEAT_UNTIL || (*(new_parent)).kind == tmodc__node__NODE_LOOP)
+        if ((*(new_parent)).kind == 30 || (*(new_parent)).kind == 31 || (*(new_parent)).kind == 32 || (*(new_parent)).kind == 33)
         {
             (child).enclosing_loop = new_parent;
         }
@@ -258,7 +258,7 @@ void tmodc__codegen__codegen_common__emit_indent(tmodc__dynbuf__pDynBuf out, int
  */
 void tmodc__codegen__codegen_common__emit_doc_comment_as_c(tmodc__dynbuf__pDynBuf out, const tmodc__node__TNode* n)
 {
-    if (n == nil || (*(n)).kind != tmodc__node__NODE_DOC_COMMENT)
+    if (n == nil || (*(n)).kind != 1)
     {
                 return;
     }
@@ -291,7 +291,7 @@ bool tmodc__codegen__codegen_common__codegen_unit_binds_portable(const tmodc__no
     const tmodc__node__TNode* item = {0};
     const char* bind = {0};
     size_t bind_len = 0;
-    if (prog == nil || (*(prog)).kind != tmodc__node__NODE_PROGRAM || name == nil || name_len == 0)
+    if (prog == nil || (*(prog)).kind != 0 || name == nil || name_len == 0)
     {
                 return false;
     }
@@ -306,7 +306,7 @@ bool tmodc__codegen__codegen_common__codegen_unit_binds_portable(const tmodc__no
                                         /* INVARIANT (on loop exit) */
                     continue;
                 }
-                if ((*(d)).kind == tmodc__node__NODE_TYPE_DECL)
+                if ((*(d)).kind == 12)
                 {
                     if (((*(d)).type_decl).is_forward || ((*(d)).type_decl).is_extern)
                     {
@@ -325,7 +325,7 @@ bool tmodc__codegen__codegen_common__codegen_unit_binds_portable(const tmodc__no
                                         /* INVARIANT (on loop exit) */
                     continue;
                 }
-                if ((*(d)).kind != tmodc__node__NODE_IMPORT)
+                if ((*(d)).kind != 15)
                 {
                                         /* INVARIANT (on loop exit) */
                     continue;
@@ -341,7 +341,7 @@ bool tmodc__codegen__codegen_common__codegen_unit_binds_portable(const tmodc__no
                     {
                         {
                             item = ((*(d)).import_stmt).items[j - 1];
-                            if (item == nil || (*(item)).kind != tmodc__node__NODE_IMPORT_ITEM)
+                            if (item == nil || (*(item)).kind != 16)
                             {
                                                                 /* INVARIANT (on loop exit) */
                                 continue;
@@ -656,7 +656,7 @@ bool tmodc__codegen__codegen_common__codegen_slice_value_item(const tmodc__node_
     }
     if (((*(item)).var_item).initializer != nil)
     {
-        if (((*((*(item)).var_item).initializer)).kind == tmodc__node__NODE_ARRAY_LITERAL && ((*(view)).element_type == nil || !(*((*(view)).element_type)).is_array))
+        if (((*((*(item)).var_item).initializer)).kind == 21 && ((*(view)).element_type == nil || !(*((*(view)).element_type)).is_array))
         {
                         return false;
         }
@@ -922,7 +922,7 @@ static void codegen_slice_note_struct_fields(const tmodc__node__TNode* st, tmodc
     size_t i = 0;
     const tmodc__node__TNode* f = nil;
     const tmodc__ttype__TType* view = nil;
-    if (st == nil || (*(st)).kind != tmodc__node__NODE_STRUCT_DECL)
+    if (st == nil || (*(st)).kind != 17)
     {
                 return;
     }
@@ -962,7 +962,7 @@ static void codegen_walk_slice_typedefs(const tmodc__node__TNode* n, tmodc__dynb
     }
     switch ((*(n)).kind)
     {
-        case tmodc__node__NODE_PROGRAM:
+        case 0:
         {
             if (match_exported)
             {
@@ -980,8 +980,8 @@ static void codegen_walk_slice_typedefs(const tmodc__node__TNode* n, tmodc__dynb
             codegen_walk_slice_typedefs(((*(n)).program_decl).block, out, match_exported, do_emit, seen);
         }
         break;
-        case tmodc__node__NODE_PROC_DECL:
-        case tmodc__node__NODE_FUNC_DECL:
+        case 4:
+        case 5:
         {
             if (((*(n)).proc_decl).is_exported == match_exported)
             {
@@ -991,7 +991,7 @@ static void codegen_walk_slice_typedefs(const tmodc__node__TNode* n, tmodc__dynb
             codegen_walk_slice_typedefs(((*(n)).proc_decl).body, out, match_exported, do_emit, seen);
         }
         break;
-        case tmodc__node__NODE_BLOCK:
+        case 26:
         {
             {
                 const size_t __for_end_l949_c16 = (((*(n)).block).count);
@@ -1004,34 +1004,34 @@ static void codegen_walk_slice_typedefs(const tmodc__node__TNode* n, tmodc__dynb
             }
         }
         break;
-        case tmodc__node__NODE_IF:
+        case 27:
         {
             codegen_walk_slice_typedefs(((*(n)).if_stmt).then_, out, match_exported, do_emit, seen);
             codegen_walk_slice_typedefs(((*(n)).if_stmt).else_, out, match_exported, do_emit, seen);
             codegen_walk_slice_typedefs(((*(n)).if_stmt).elsif_, out, match_exported, do_emit, seen);
         }
         break;
-        case tmodc__node__NODE_WHILE:
+        case 31:
         {
             codegen_walk_slice_typedefs(((*(n)).while_stmt).body, out, match_exported, do_emit, seen);
         }
         break;
-        case tmodc__node__NODE_FOR:
+        case 30:
         {
             codegen_walk_slice_typedefs(((*(n)).for_stmt).body, out, match_exported, do_emit, seen);
         }
         break;
-        case tmodc__node__NODE_REPEAT_UNTIL:
+        case 32:
         {
             codegen_walk_slice_typedefs(((*(n)).repeat_until).body, out, match_exported, do_emit, seen);
         }
         break;
-        case tmodc__node__NODE_LOOP:
+        case 33:
         {
             codegen_walk_slice_typedefs(((*(n)).loop_stmt).body, out, match_exported, do_emit, seen);
         }
         break;
-        case tmodc__node__NODE_SWITCH:
+        case 46:
         {
             codegen_walk_slice_typedefs(((*(n)).switch_stmt).else_body, out, match_exported, do_emit, seen);
             {
@@ -1048,20 +1048,20 @@ static void codegen_walk_slice_typedefs(const tmodc__node__TNode* n, tmodc__dynb
             }
         }
         break;
-        case tmodc__node__NODE_DEFER:
-        case tmodc__node__NODE_DEBUG:
+        case 44:
+        case 45:
         {
             codegen_walk_slice_typedefs(((*(n)).defer_stmt).action, out, match_exported, do_emit, seen);
         }
         break;
-        case tmodc__node__NODE_VAR_DECL:
-        case tmodc__node__NODE_CONST_DECL:
-        case tmodc__node__NODE_LET_DECL:
+        case 6:
+        case 7:
+        case 8:
         {
             codegen_slice_note_decl(n, out, match_exported, do_emit, seen);
         }
         break;
-        case tmodc__node__NODE_TYPE_DECL:
+        case 12:
         {
             if (((*(n)).type_decl).is_exported == match_exported && ((*(n)).type_decl).method_type != nil)
             {
@@ -1108,22 +1108,22 @@ static const tmodc__node__TNode* codegen_bare_slice_ident(const tmodc__node__TNo
 {
     const tmodc__node__TNode* dn = d;
     const tmodc__node__TNode* decl = nil;
-    while (dn != nil && (*(dn)).kind == tmodc__node__NODE_PAREN)
+    while (dn != nil && (*(dn)).kind == 47)
     {
         {
             dn = ((*(dn)).paren).expr;
         }
     }
-    if (dn == nil || (*(dn)).kind != tmodc__node__NODE_IDENT)
+    if (dn == nil || (*(dn)).kind != 52)
     {
                 return nil;
     }
-    if ((*(dn)).resolved_sym == nil || ((*(*(dn)).resolved_sym)).kind != tmodc__node__SYM_KIND_PARAM)
+    if ((*(dn)).resolved_sym == nil || ((*(*(dn)).resolved_sym)).kind != 5)
     {
                 return nil;
     }
     decl = ((*(*(dn)).resolved_sym)).decl;
-    if (decl == nil || (*(decl)).kind != tmodc__node__NODE_PARAM)
+    if (decl == nil || (*(decl)).kind != 13)
     {
                 return nil;
     }
@@ -1138,17 +1138,17 @@ static const tmodc__node__TNode* codegen_slice_value_ident(const tmodc__node__TN
 {
     const tmodc__node__TNode* dn = d;
     const tmodc__node__TNode* decl = nil;
-    while (dn != nil && (*(dn)).kind == tmodc__node__NODE_PAREN)
+    while (dn != nil && (*(dn)).kind == 47)
     {
         {
             dn = ((*(dn)).paren).expr;
         }
     }
-    if (dn == nil || (*(dn)).kind != tmodc__node__NODE_IDENT || (*(dn)).resolved_sym == nil)
+    if (dn == nil || (*(dn)).kind != 52 || (*(dn)).resolved_sym == nil)
     {
                 return nil;
     }
-    if (((*(*(dn)).resolved_sym)).kind != tmodc__node__SYM_KIND_VAR && ((*(*(dn)).resolved_sym)).kind != tmodc__node__SYM_KIND_LET && ((*(*(dn)).resolved_sym)).kind != tmodc__node__SYM_KIND_CONST)
+    if (((*(*(dn)).resolved_sym)).kind != 4 && ((*(*(dn)).resolved_sym)).kind != 3 && ((*(*(dn)).resolved_sym)).kind != 2)
     {
                 return nil;
     }
@@ -1157,7 +1157,7 @@ static const tmodc__node__TNode* codegen_slice_value_ident(const tmodc__node__TN
                 return nil;
     }
     decl = ((*(*(dn)).resolved_sym)).decl;
-    if (decl != nil && ((*(decl)).kind == tmodc__node__NODE_VAR_ITEM || (*(decl)).kind == tmodc__node__NODE_CONST_ITEM || (*(decl)).kind == tmodc__node__NODE_LET_ITEM) && ((*(decl)).var_item).initializer != nil && ((*((*(decl)).var_item).initializer)).kind == tmodc__node__NODE_ARRAY_LITERAL)
+    if (decl != nil && ((*(decl)).kind == 9 || (*(decl)).kind == 10 || (*(decl)).kind == 11) && ((*(decl)).var_item).initializer != nil && ((*((*(decl)).var_item).initializer)).kind == 21)
     {
                 return nil;
     }
@@ -1166,13 +1166,13 @@ static const tmodc__node__TNode* codegen_slice_value_ident(const tmodc__node__TN
 
 static const tmodc__node__TNode* codegen_slice_value_field(const tmodc__node__TNode* d)
 {
-    while (d != nil && (*(d)).kind == tmodc__node__NODE_PAREN)
+    while (d != nil && (*(d)).kind == 47)
     {
         {
             d = ((*(d)).paren).expr;
         }
     }
-    if (d == nil || (*(d)).kind != tmodc__node__NODE_FIELD_ACCESS)
+    if (d == nil || (*(d)).kind != 23)
     {
                 return nil;
     }
@@ -1185,13 +1185,13 @@ static const tmodc__node__TNode* codegen_slice_value_field(const tmodc__node__TN
 
 static const tmodc__node__TNode* codegen_slice_result_index(const tmodc__node__TNode* d)
 {
-    while (d != nil && (*(d)).kind == tmodc__node__NODE_PAREN)
+    while (d != nil && (*(d)).kind == 47)
     {
         {
             d = ((*(d)).paren).expr;
         }
     }
-    if (d != nil && (*(d)).kind == tmodc__node__NODE_ARRAY_INDEX && ((*(d)).array_index).slice_result)
+    if (d != nil && (*(d)).kind == 22 && ((*(d)).array_index).slice_result)
     {
                 return d;
     }
@@ -1203,7 +1203,7 @@ static void codegen_slice_note_params(const tmodc__node__TNode* n, tmodc__dynbuf
     size_t i = 0;
     const tmodc__node__TNode* p = nil;
     const tmodc__ttype__TType* view = nil;
-    if (n == nil || ((*(n)).proc_decl).params == nil || ((*((*(n)).proc_decl).params)).kind != tmodc__node__NODE_PARAM_LIST)
+    if (n == nil || ((*(n)).proc_decl).params == nil || ((*((*(n)).proc_decl).params)).kind != 14)
     {
                 return;
     }
@@ -1278,13 +1278,13 @@ static void codegen_emit_slice_value_member(const tmodc__node__TNode* actual, co
 {
     const tmodc__node__TNode* id = nil;
     const tmodc__node__TNode* call = actual;
-    while (call != nil && (*(call)).kind == tmodc__node__NODE_PAREN)
+    while (call != nil && (*(call)).kind == 47)
     {
         {
             call = ((*(call)).paren).expr;
         }
     }
-    if (call != nil && (*(call)).kind == tmodc__node__NODE_CALL && ((*(call)).call).slice_temp > 0)
+    if (call != nil && (*(call)).kind == 53 && ((*(call)).call).slice_temp > 0)
     {
         if (member == nil)
         {
@@ -1296,7 +1296,7 @@ static void codegen_emit_slice_value_member(const tmodc__node__TNode* actual, co
         tmodc__dynbuf__dynbuf_append((ctx).out, member);
                 return;
     }
-    if (call != nil && (*(call)).kind == tmodc__node__NODE_FIELD_ACCESS && ((*(call)).field_access).is_slice_value)
+    if (call != nil && (*(call)).kind == 23 && ((*(call)).field_access).is_slice_value)
     {
         if (member == nil)
         {
@@ -1307,7 +1307,7 @@ static void codegen_emit_slice_value_member(const tmodc__node__TNode* actual, co
         tmodc__dynbuf__dynbuf_append((ctx).out, member);
                 return;
     }
-    if (call != nil && (*(call)).kind == tmodc__node__NODE_ARRAY_INDEX && ((*(call)).array_index).slice_result)
+    if (call != nil && (*(call)).kind == 22 && ((*(call)).array_index).slice_result)
     {
         if (member == nil)
         {
@@ -1331,23 +1331,23 @@ static void codegen_emit_slice_value_member(const tmodc__node__TNode* actual, co
 static const tmodc__node__TNode* codegen_range_node(const tmodc__node__TNode* n)
 {
     const tmodc__node__TNode* d = n;
-    while (d != nil && (*(d)).kind == tmodc__node__NODE_PAREN)
+    while (d != nil && (*(d)).kind == 47)
     {
         {
             d = ((*(d)).paren).expr;
         }
     }
-    if (d != nil && (*(d)).kind == tmodc__node__NODE_UNARY && ((*(d)).unary).op == tmodc__lexer__Lexer__TOK_AT)
+    if (d != nil && (*(d)).kind == 49 && ((*(d)).unary).op == tmodc__lexer__Lexer__TOK_AT)
     {
         d = ((*(d)).unary).operand;
-        while (d != nil && (*(d)).kind == tmodc__node__NODE_PAREN)
+        while (d != nil && (*(d)).kind == 47)
         {
             {
                 d = ((*(d)).paren).expr;
             }
         }
     }
-    if (d != nil && (*(d)).kind == tmodc__node__NODE_ARRAY_INDEX && ((*(d)).array_index).range_end != nil)
+    if (d != nil && (*(d)).kind == 22 && ((*(d)).array_index).range_end != nil)
     {
                 return d;
     }
@@ -1442,18 +1442,18 @@ static bool codegen_call_has_slice_temp(const tmodc__node__TNode* n)
 {
     size_t i = 0;
     const tmodc__node__TNode* d = nil;
-    if (n == nil || (*(n)).kind != tmodc__node__NODE_CALL)
+    if (n == nil || (*(n)).kind != 53)
     {
                 return false;
     }
     d = ((*(n)).call).receiver_expr;
-    while (d != nil && (*(d)).kind == tmodc__node__NODE_PAREN)
+    while (d != nil && (*(d)).kind == 47)
     {
         {
             d = ((*(d)).paren).expr;
         }
     }
-    if (d != nil && (*(d)).kind == tmodc__node__NODE_CALL && ((*(d)).call).slice_temp > 0)
+    if (d != nil && (*(d)).kind == 53 && ((*(d)).call).slice_temp > 0)
     {
                 return true;
     }
@@ -1463,13 +1463,13 @@ static bool codegen_call_has_slice_temp(const tmodc__node__TNode* n)
         {
             {
                 d = ((*(n)).call).args[i - 1];
-                while (d != nil && (*(d)).kind == tmodc__node__NODE_PAREN)
+                while (d != nil && (*(d)).kind == 47)
                 {
                     {
                         d = ((*(d)).paren).expr;
                     }
                 }
-                if (d != nil && (*(d)).kind == tmodc__node__NODE_CALL && ((*(d)).call).slice_temp > 0)
+                if (d != nil && (*(d)).kind == 53 && ((*(d)).call).slice_temp > 0)
                 {
                                         return true;
                 }
@@ -1484,13 +1484,13 @@ static void codegen_emit_slice_temp_setups(const tmodc__node__TNode* n, tmodc__c
     size_t i = 0;
     const tmodc__node__TNode* d = nil;
     d = ((*(n)).call).receiver_expr;
-    while (d != nil && (*(d)).kind == tmodc__node__NODE_PAREN)
+    while (d != nil && (*(d)).kind == 47)
     {
         {
             d = ((*(d)).paren).expr;
         }
     }
-    if (d != nil && (*(d)).kind == tmodc__node__NODE_CALL && ((*(d)).call).slice_temp > 0)
+    if (d != nil && (*(d)).kind == 53 && ((*(d)).call).slice_temp > 0)
     {
         tmodc__dynbuf__dynbuf_append((ctx).out, "__tmc_sv");
         codegen_emit_range_num(ctx, ((*(d)).call).slice_temp);
@@ -1504,13 +1504,13 @@ static void codegen_emit_slice_temp_setups(const tmodc__node__TNode* n, tmodc__c
         {
             {
                 d = ((*(n)).call).args[i - 1];
-                while (d != nil && (*(d)).kind == tmodc__node__NODE_PAREN)
+                while (d != nil && (*(d)).kind == 47)
                 {
                     {
                         d = ((*(d)).paren).expr;
                     }
                 }
-                if (d != nil && (*(d)).kind == tmodc__node__NODE_CALL && ((*(d)).call).slice_temp > 0)
+                if (d != nil && (*(d)).kind == 53 && ((*(d)).call).slice_temp > 0)
                 {
                     tmodc__dynbuf__dynbuf_append((ctx).out, "__tmc_sv");
                     codegen_emit_range_num(ctx, ((*(d)).call).slice_temp);
@@ -1553,7 +1553,7 @@ static void codegen_emit_range_setups(const tmodc__node__TNode* n, tmodc__codege
 static bool codegen_call_has_range(const tmodc__node__TNode* n)
 {
     size_t i = 0;
-    if (n == nil || (*(n)).kind != tmodc__node__NODE_CALL)
+    if (n == nil || (*(n)).kind != 53)
     {
                 return false;
     }
@@ -1629,7 +1629,7 @@ static void codegen_expr_range_decls(const tmodc__node__TNode* n, tmodc__codegen
     {
                 return;
     }
-    if ((*(n)).kind == tmodc__node__NODE_ARRAY_INDEX)
+    if ((*(n)).kind == 22)
     {
         if (((*(n)).array_index).range_id > 0)
         {
@@ -1672,12 +1672,12 @@ static void codegen_expr_range_decls(const tmodc__node__TNode* n, tmodc__codegen
     }
     switch ((*(n)).kind)
     {
-        case tmodc__node__NODE_PAREN:
+        case 47:
         {
             codegen_expr_range_decls(((*(n)).paren).expr, ctx);
         }
         break;
-        case tmodc__node__NODE_CALL:
+        case 53:
         {
             if (((*(n)).call).slice_temp > 0)
             {
@@ -1717,39 +1717,39 @@ static void codegen_expr_range_decls(const tmodc__node__TNode* n, tmodc__codegen
             }
         }
         break;
-        case tmodc__node__NODE_BINARY:
-        case tmodc__node__NODE_ASSIGN:
-        case tmodc__node__NODE_INC:
-        case tmodc__node__NODE_DEC:
+        case 48:
+        case 38:
+        case 42:
+        case 43:
         {
             codegen_expr_range_decls(((*(n)).binary).left, ctx);
             codegen_expr_range_decls(((*(n)).binary).right, ctx);
         }
         break;
-        case tmodc__node__NODE_UNARY:
+        case 49:
         {
             codegen_expr_range_decls(((*(n)).unary).operand, ctx);
         }
         break;
-        case tmodc__node__NODE_CAST:
+        case 50:
         {
             codegen_expr_range_decls(((*(n)).cast_expr).expr, ctx);
         }
         break;
-        case tmodc__node__NODE_TERNARY:
+        case 54:
         {
             codegen_expr_range_decls(((*(n)).ternary).cond, ctx);
             codegen_expr_range_decls(((*(n)).ternary).then_expr, ctx);
             codegen_expr_range_decls(((*(n)).ternary).else_expr, ctx);
         }
         break;
-        case tmodc__node__NODE_FIELD_ACCESS:
+        case 23:
         {
             codegen_expr_range_decls(((*(n)).field_access).record_, ctx);
         }
         break;
-        case tmodc__node__NODE_SIZEOF:
-        case tmodc__node__NODE_COUNTOF:
+        case 40:
+        case 41:
         {
             if (!((*(n)).sizeof_expr).is_type)
             {
@@ -1778,30 +1778,30 @@ void tmodc__codegen__codegen_common__codegen_stmt_range_decls(const tmodc__node_
     }
     switch ((*(n)).kind)
     {
-        case tmodc__node__NODE_EXPR_STMT:
+        case 37:
         {
             codegen_expr_range_decls(((*(n)).expr_stmt).expr, ctx);
         }
         break;
-        case tmodc__node__NODE_ASSIGN:
-        case tmodc__node__NODE_INC:
-        case tmodc__node__NODE_DEC:
+        case 38:
+        case 42:
+        case 43:
         {
             codegen_expr_range_decls(n, ctx);
         }
         break;
-        case tmodc__node__NODE_RETURN:
+        case 36:
         {
             codegen_expr_range_decls(((*(n)).ret).expr, ctx);
         }
         break;
-        case tmodc__node__NODE_ASSERT:
+        case 39:
         {
             codegen_expr_range_decls(((*(n)).assert_stmt).condition, ctx);
             codegen_expr_range_decls(((*(n)).assert_stmt).const_expr, ctx);
         }
         break;
-        case tmodc__node__NODE_IF:
+        case 27:
         {
             codegen_expr_range_decls(((*(n)).if_stmt).cond, ctx);
             e = ((*(n)).if_stmt).elsif_;
@@ -1814,7 +1814,7 @@ void tmodc__codegen__codegen_common__codegen_stmt_range_decls(const tmodc__node_
             }
         }
         break;
-        case tmodc__node__NODE_WHILE:
+        case 31:
         {
             codegen_expr_range_decls(((*(n)).while_stmt).cond, ctx);
             codegen_expr_range_decls(((*(n)).while_stmt).bound_expr, ctx);
@@ -1829,7 +1829,7 @@ void tmodc__codegen__codegen_common__codegen_stmt_range_decls(const tmodc__node_
             }
         }
         break;
-        case tmodc__node__NODE_FOR:
+        case 30:
         {
             codegen_expr_range_decls(((*(n)).for_stmt).start_, ctx);
             codegen_expr_range_decls(((*(n)).for_stmt).end_, ctx);
@@ -1844,7 +1844,7 @@ void tmodc__codegen__codegen_common__codegen_stmt_range_decls(const tmodc__node_
             }
         }
         break;
-        case tmodc__node__NODE_REPEAT_UNTIL:
+        case 32:
         {
             codegen_expr_range_decls(((*(n)).repeat_until).cond, ctx);
             codegen_expr_range_decls(((*(n)).repeat_until).bound_expr, ctx);
@@ -1859,7 +1859,7 @@ void tmodc__codegen__codegen_common__codegen_stmt_range_decls(const tmodc__node_
             }
         }
         break;
-        case tmodc__node__NODE_LOOP:
+        case 33:
         {
             codegen_expr_range_decls(((*(n)).loop_stmt).bound_expr, ctx);
             {
@@ -1873,14 +1873,14 @@ void tmodc__codegen__codegen_common__codegen_stmt_range_decls(const tmodc__node_
             }
         }
         break;
-        case tmodc__node__NODE_SWITCH:
+        case 46:
         {
             codegen_expr_range_decls(((*(n)).switch_stmt).expr, ctx);
         }
         break;
-        case tmodc__node__NODE_VAR_DECL:
-        case tmodc__node__NODE_CONST_DECL:
-        case tmodc__node__NODE_LET_DECL:
+        case 6:
+        case 7:
+        case 8:
         {
             {
                 const size_t __for_end_l1705_c16 = (((*(n)).var_decl).count);
@@ -1896,7 +1896,7 @@ void tmodc__codegen__codegen_common__codegen_stmt_range_decls(const tmodc__node_
             }
         }
         break;
-        case tmodc__node__NODE_BLOCK:
+        case 26:
         {
             {
                 const size_t __for_end_l1712_c16 = (((*(n)).block).require_count);
@@ -1932,13 +1932,13 @@ static bool codegen_tree_has_range(const tmodc__node__TNode* n)
     {
                 return false;
     }
-    if ((*(n)).kind == tmodc__node__NODE_ARRAY_INDEX && ((*(n)).array_index).range_end != nil)
+    if ((*(n)).kind == 22 && ((*(n)).array_index).range_end != nil)
     {
                 return true;
     }
     switch ((*(n)).kind)
     {
-        case tmodc__node__NODE_PROGRAM:
+        case 0:
         {
             {
                 const size_t __for_end_l1736_c16 = (((*(n)).program_decl).count);
@@ -1955,13 +1955,13 @@ static bool codegen_tree_has_range(const tmodc__node__TNode* n)
                         return codegen_tree_has_range(((*(n)).program_decl).block);
         }
         break;
-        case tmodc__node__NODE_PROC_DECL:
-        case tmodc__node__NODE_FUNC_DECL:
+        case 4:
+        case 5:
         {
                         return codegen_tree_has_range(((*(n)).proc_decl).body);
         }
         break;
-        case tmodc__node__NODE_BLOCK:
+        case 26:
         {
             {
                 const size_t __for_end_l1747_c16 = (((*(n)).block).count);
@@ -2002,7 +2002,7 @@ static bool codegen_tree_has_range(const tmodc__node__TNode* n)
                         return false;
         }
         break;
-        case tmodc__node__NODE_IF:
+        case 27:
         {
             if (codegen_tree_has_range(((*(n)).if_stmt).cond) || codegen_tree_has_range(((*(n)).if_stmt).then_) || codegen_tree_has_range(((*(n)).if_stmt).else_))
             {
@@ -2011,7 +2011,7 @@ static bool codegen_tree_has_range(const tmodc__node__TNode* n)
                         return codegen_tree_has_range(((*(n)).if_stmt).elsif_);
         }
         break;
-        case tmodc__node__NODE_WHILE:
+        case 31:
         {
             if (codegen_tree_has_range(((*(n)).while_stmt).cond) || codegen_tree_has_range(((*(n)).while_stmt).body))
             {
@@ -2020,7 +2020,7 @@ static bool codegen_tree_has_range(const tmodc__node__TNode* n)
                         return codegen_tree_has_range(((*(n)).while_stmt).bound_expr);
         }
         break;
-        case tmodc__node__NODE_FOR:
+        case 30:
         {
             if (codegen_tree_has_range(((*(n)).for_stmt).start_) || codegen_tree_has_range(((*(n)).for_stmt).end_) || codegen_tree_has_range(((*(n)).for_stmt).body))
             {
@@ -2029,7 +2029,7 @@ static bool codegen_tree_has_range(const tmodc__node__TNode* n)
                         return false;
         }
         break;
-        case tmodc__node__NODE_REPEAT_UNTIL:
+        case 32:
         {
             if (codegen_tree_has_range(((*(n)).repeat_until).body) || codegen_tree_has_range(((*(n)).repeat_until).cond))
             {
@@ -2038,12 +2038,12 @@ static bool codegen_tree_has_range(const tmodc__node__TNode* n)
                         return false;
         }
         break;
-        case tmodc__node__NODE_LOOP:
+        case 33:
         {
                         return codegen_tree_has_range(((*(n)).loop_stmt).body);
         }
         break;
-        case tmodc__node__NODE_SWITCH:
+        case 46:
         {
             if (codegen_tree_has_range(((*(n)).switch_stmt).expr) || codegen_tree_has_range(((*(n)).switch_stmt).else_body))
             {
@@ -2064,20 +2064,20 @@ static bool codegen_tree_has_range(const tmodc__node__TNode* n)
                         return false;
         }
         break;
-        case tmodc__node__NODE_RETURN:
+        case 36:
         {
                         return codegen_tree_has_range(((*(n)).ret).expr);
         }
         break;
-        case tmodc__node__NODE_EXPR_STMT:
+        case 37:
         {
                         return codegen_tree_has_range(((*(n)).expr_stmt).expr);
         }
         break;
-        case tmodc__node__NODE_ASSIGN:
-        case tmodc__node__NODE_INC:
-        case tmodc__node__NODE_DEC:
-        case tmodc__node__NODE_BINARY:
+        case 38:
+        case 42:
+        case 43:
+        case 48:
         {
             if (codegen_tree_has_range(((*(n)).binary).left) || codegen_tree_has_range(((*(n)).binary).right))
             {
@@ -2086,12 +2086,12 @@ static bool codegen_tree_has_range(const tmodc__node__TNode* n)
                         return false;
         }
         break;
-        case tmodc__node__NODE_UNARY:
+        case 49:
         {
                         return codegen_tree_has_range(((*(n)).unary).operand);
         }
         break;
-        case tmodc__node__NODE_ASSERT:
+        case 39:
         {
             if (codegen_tree_has_range(((*(n)).assert_stmt).condition) || codegen_tree_has_range(((*(n)).assert_stmt).const_expr))
             {
@@ -2100,9 +2100,9 @@ static bool codegen_tree_has_range(const tmodc__node__TNode* n)
                         return false;
         }
         break;
-        case tmodc__node__NODE_VAR_DECL:
-        case tmodc__node__NODE_CONST_DECL:
-        case tmodc__node__NODE_LET_DECL:
+        case 6:
+        case 7:
+        case 8:
         {
             {
                 const size_t __for_end_l1834_c16 = (((*(n)).var_decl).count);
@@ -2119,7 +2119,7 @@ static bool codegen_tree_has_range(const tmodc__node__TNode* n)
                         return false;
         }
         break;
-        case tmodc__node__NODE_CALL:
+        case 53:
         {
             if (codegen_tree_has_range(((*(n)).call).callee_expr) || codegen_tree_has_range(((*(n)).call).receiver_expr))
             {
@@ -2140,12 +2140,12 @@ static bool codegen_tree_has_range(const tmodc__node__TNode* n)
                         return false;
         }
         break;
-        case tmodc__node__NODE_PAREN:
+        case 47:
         {
                         return codegen_tree_has_range(((*(n)).paren).expr);
         }
         break;
-        case tmodc__node__NODE_ARRAY_INDEX:
+        case 22:
         {
             if (codegen_tree_has_range(((*(n)).array_index).array_) || codegen_tree_has_range(((*(n)).array_index).index) || codegen_tree_has_range(((*(n)).array_index).range_end))
             {
@@ -2154,17 +2154,17 @@ static bool codegen_tree_has_range(const tmodc__node__TNode* n)
                         return false;
         }
         break;
-        case tmodc__node__NODE_FIELD_ACCESS:
+        case 23:
         {
                         return codegen_tree_has_range(((*(n)).field_access).record_);
         }
         break;
-        case tmodc__node__NODE_CAST:
+        case 50:
         {
                         return codegen_tree_has_range(((*(n)).field_access).record_);
         }
         break;
-        case tmodc__node__NODE_TERNARY:
+        case 54:
         {
             if (codegen_tree_has_range(((*(n)).ternary).cond) || codegen_tree_has_range(((*(n)).ternary).then_expr) || codegen_tree_has_range(((*(n)).ternary).else_expr))
             {
@@ -2420,7 +2420,7 @@ void tmodc__codegen__codegen_common__emit_let_value_array(tmodc__dynbuf__pDynBuf
 
 static bool codegen_param_is_by_ref(const tmodc__node__TNode* param_decl)
 {
-    if (param_decl == nil || (*(param_decl)).kind != tmodc__node__NODE_PARAM)
+    if (param_decl == nil || (*(param_decl)).kind != 13)
     {
                 return false;
     }
@@ -2460,12 +2460,12 @@ static const tmodc__node__TNode* codegen_call_formal_for_arg(const tmodc__node__
                 return nil;
     }
     decl = ((*(*(call)).resolved_sym)).decl;
-    if ((*(decl)).kind != tmodc__node__NODE_PROC_DECL && (*(decl)).kind != tmodc__node__NODE_FUNC_DECL)
+    if ((*(decl)).kind != 4 && (*(decl)).kind != 5)
     {
                 return nil;
     }
     pl = ((*(decl)).proc_decl).params;
-    if (pl == nil || (*(pl)).kind != tmodc__node__NODE_PARAM_LIST || ((*(pl)).param_list).params == nil)
+    if (pl == nil || (*(pl)).kind != 14 || ((*(pl)).param_list).params == nil)
     {
                 return nil;
     }
@@ -2494,12 +2494,12 @@ static const tmodc__node__TNode* codegen_call_formal_receiver(const tmodc__node_
                 return nil;
     }
     decl = ((*(*(call)).resolved_sym)).decl;
-    if ((*(decl)).kind != tmodc__node__NODE_PROC_DECL && (*(decl)).kind != tmodc__node__NODE_FUNC_DECL)
+    if ((*(decl)).kind != 4 && (*(decl)).kind != 5)
     {
                 return nil;
     }
     pl = ((*(decl)).proc_decl).params;
-    if (pl == nil || (*(pl)).kind != tmodc__node__NODE_PARAM_LIST || ((*(pl)).param_list).count == 0)
+    if (pl == nil || (*(pl)).kind != 14 || ((*(pl)).param_list).count == 0)
     {
                 return nil;
     }
@@ -2509,11 +2509,11 @@ static const tmodc__node__TNode* codegen_call_formal_receiver(const tmodc__node_
 static bool codegen_args_needs_address(const tmodc__node__TNode* formal, const tmodc__node__TNode* arg)
 {
     const tmodc__ttype__TType* ty = {0};
-    if (formal == nil || arg == nil || (*(formal)).kind != tmodc__node__NODE_PARAM)
+    if (formal == nil || arg == nil || (*(formal)).kind != 13)
     {
                 return false;
     }
-    if ((*(arg)).kind == tmodc__node__NODE_UNARY && ((*(arg)).unary).op == tmodc__lexer__Lexer__TOK_AT)
+    if ((*(arg)).kind == 49 && ((*(arg)).unary).op == tmodc__lexer__Lexer__TOK_AT)
     {
                 return false;
     }
@@ -2593,11 +2593,11 @@ bool tmodc__codegen__codegen_common__codegen_const_is_value(const tmodc__node__T
     {
                 return false;
     }
-    if (((*(*(n)).resolved_sym)).kind != tmodc__node__SYM_KIND_CONST)
+    if (((*(*(n)).resolved_sym)).kind != 2)
     {
                 return false;
     }
-    if (((*(*(n)).resolved_sym)).decl != nil && ((*((*(*(n)).resolved_sym)).decl)).kind == tmodc__node__NODE_ENUM_ITEM)
+    if (((*(*(n)).resolved_sym)).decl != nil && ((*((*(*(n)).resolved_sym)).decl)).kind == 25)
     {
                 return false;
     }
@@ -2633,11 +2633,11 @@ void tmodc__codegen__codegen_common__emit_let_ident(tmodc__dynbuf__pDynBuf out, 
         codegen_emit_const_value(out, ((*(*(n)).resolved_sym)).const_value);
                 return;
     }
-    if ((*(n)).resolved_sym != nil && ((*(*(n)).resolved_sym)).kind == tmodc__node__SYM_KIND_LET && ((*(*(n)).resolved_sym)).decl != nil)
+    if ((*(n)).resolved_sym != nil && ((*(*(n)).resolved_sym)).kind == 3 && ((*(*(n)).resolved_sym)).decl != nil)
     {
         tmodc__codegen__codegen_common__emit_let_binding_name(out, ((*(*(n)).resolved_sym)).name, ((*(*(n)).resolved_sym)).name_len, ((*(*(n)).resolved_sym)).decl);
     }
-    else if ((*(n)).resolved_sym != nil && ((*(*(n)).resolved_sym)).kind == tmodc__node__SYM_KIND_PARAM && codegen_param_needs_pointee_load(((*(*(n)).resolved_sym)).decl))
+    else if ((*(n)).resolved_sym != nil && ((*(*(n)).resolved_sym)).kind == 5 && codegen_param_needs_pointee_load(((*(*(n)).resolved_sym)).decl))
     {
         tmodc__dynbuf__dynbuf_append(out, "(*");
         tmodc__dynbuf__dynbuf_appendn(out, ((*(n)).token).start, ((*(n)).token).length);
@@ -2655,12 +2655,12 @@ void tmodc__codegen__codegen_common__emit_let_ident(tmodc__dynbuf__pDynBuf out, 
 
 /**
  * True when this TYPE is emitted in the header (for_header) or in the .c.
- * Matches thehistorical split: exported types go to the header, and a
+ * Matches the historical split: exported types go to the header, and a
  * non-exported portable rebind (integer / cardinal / real / string) does too.
  */
 bool tmodc__codegen__codegen_common__codegen_type_in_file(const tmodc__node__TNode* n, bool for_header)
 {
-    if (n == nil || (*(n)).kind != tmodc__node__NODE_TYPE_DECL)
+    if (n == nil || (*(n)).kind != 12)
     {
                 return false;
     }
@@ -2693,7 +2693,7 @@ bool tmodc__codegen__codegen_common__codegen_decl_opens_type_order(const tmodc__
     {
                 return false;
     }
-    if ((*(n)).kind == tmodc__node__NODE_TYPE_DECL || (*(n)).kind == tmodc__node__NODE_PROC_DECL || (*(n)).kind == tmodc__node__NODE_FUNC_DECL || (*(n)).kind == tmodc__node__NODE_VAR_DECL || (*(n)).kind == tmodc__node__NODE_CONST_DECL || (*(n)).kind == tmodc__node__NODE_LET_DECL || (*(n)).kind == tmodc__node__NODE_DEFINE)
+    if ((*(n)).kind == 12 || (*(n)).kind == 4 || (*(n)).kind == 5 || (*(n)).kind == 6 || (*(n)).kind == 7 || (*(n)).kind == 8 || (*(n)).kind == 3)
     {
                 return true;
     }
@@ -2712,7 +2712,7 @@ static bool codegen_names_equal(const char* a, size_t a_len, const char* b, size
 static bool codegen_type_is_pointer_alias(const tmodc__node__TNode* n)
 {
     const tmodc__ttype__TType* dt = nil;
-    if (n == nil || (*(n)).kind != tmodc__node__NODE_TYPE_DECL)
+    if (n == nil || (*(n)).kind != 12)
     {
                 return false;
     }
@@ -2740,7 +2740,7 @@ static bool codegen_file_has_aggregate_body(const tmodc__node__TNode* prog, bool
 {
     size_t i = 0;
     const tmodc__node__TNode* d = nil;
-    if (prog == nil || (*(prog)).kind != tmodc__node__NODE_PROGRAM || ((*(prog)).program_decl).decls == nil)
+    if (prog == nil || (*(prog)).kind != 0 || ((*(prog)).program_decl).decls == nil)
     {
                 return false;
     }
@@ -2778,7 +2778,7 @@ static bool codegen_aggregate_tag_ready(const tmodc__node__TNode* prog, bool for
 {
     size_t i = 0;
     const tmodc__node__TNode* d = nil;
-    if (prog == nil || (*(prog)).kind != tmodc__node__NODE_PROGRAM || ((*(prog)).program_decl).decls == nil)
+    if (prog == nil || (*(prog)).kind != 0 || ((*(prog)).program_decl).decls == nil)
     {
                 return false;
     }
@@ -2935,7 +2935,7 @@ static void codegen_flush_pointer_aliases(const tmodc__node__TNode* prog, tmodc_
     size_t count = 0;
     bool progress = false;
     const tmodc__node__TNode* d = nil;
-    if (prog == nil || (*(prog)).kind != tmodc__node__NODE_PROGRAM || ((*(prog)).program_decl).decls == nil)
+    if (prog == nil || (*(prog)).kind != 0 || ((*(prog)).program_decl).decls == nil)
     {
                 return;
     }
@@ -3006,7 +3006,7 @@ void tmodc__codegen__codegen_common__codegen_emit_type_preamble(const tmodc__nod
     size_t count = 0;
     const tmodc__node__TNode* d = nil;
     bool is_union = false;
-    if (prog == nil || (*(prog)).kind != tmodc__node__NODE_PROGRAM || flags == nil || (ctx).out == nil)
+    if (prog == nil || (*(prog)).kind != 0 || flags == nil || (ctx).out == nil)
     {
                 return;
     }
@@ -3089,7 +3089,7 @@ void tmodc__codegen__codegen_common__codegen_emit_type_preamble(const tmodc__nod
  */
 bool tmodc__codegen__codegen_common__codegen_type_order_skip(const tmodc__node__TNode* prog, const tmodc__node__TNode* n, bool for_header, bool* flags, size_t cap, size_t index)
 {
-    if (n == nil || (*(n)).kind != tmodc__node__NODE_TYPE_DECL || flags == nil)
+    if (n == nil || (*(n)).kind != 12 || flags == nil)
     {
                 return false;
     }
@@ -3132,7 +3132,7 @@ void tmodc__codegen__codegen_common__codegen_type_order_check(const tmodc__node_
 {
     size_t i = 0;
     const tmodc__node__TNode* d = nil;
-    if (prog == nil || (*(prog)).kind != tmodc__node__NODE_PROGRAM || ((*(prog)).program_decl).decls == nil)
+    if (prog == nil || (*(prog)).kind != 0 || ((*(prog)).program_decl).decls == nil)
     {
                 return;
     }
@@ -3299,7 +3299,7 @@ void tmodc__codegen__codegen_common__codegen_common_proc_or_func(const tmodc__no
     {
                 return;
     }
-    if ((*(n)).kind != tmodc__node__NODE_PROC_DECL && (*(n)).kind != tmodc__node__NODE_FUNC_DECL)
+    if ((*(n)).kind != 4 && (*(n)).kind != 5)
     {
         tmodc__dynbuf__dynbuf_append((ctx).out, "/* TODO: codegen_common_proc_or_func: unexpected node */\n");
                 return;
@@ -3313,7 +3313,7 @@ void tmodc__codegen__codegen_common__codegen_common_proc_or_func(const tmodc__no
     {
         tmodc__dynbuf__dynbuf_append((ctx).out, "static ");
     }
-    if ((*(n)).kind == tmodc__node__NODE_FUNC_DECL && ((*(n)).proc_decl).return_type != nil)
+    if ((*(n)).kind == 5 && ((*(n)).proc_decl).return_type != nil)
     {
         tmodc__codegen__codegen_common__emit_return_type((ctx).out, ((*(n)).proc_decl).return_type);
         tmodc__dynbuf__dynbuf_append_char((ctx).out, ' ');
@@ -3374,7 +3374,7 @@ static void codegen_emit_anon_union(const tmodc__node__TNode* n, tmodc__codegen_
 {
     size_t i = 0;
     tmodc__codegen__codegen_common__CodegenContext inner = ctx;
-    if (n == nil || (*(n)).kind != tmodc__node__NODE_STRUCT_DECL || !((*(n)).struct_decl).is_union)
+    if (n == nil || (*(n)).kind != 17 || !((*(n)).struct_decl).is_union)
     {
         tmodc__dynbuf__dynbuf_append((ctx).out, "/* TODO: codegen_emit_anon_union: invalid UNION */\n");
                 return;
@@ -3422,7 +3422,7 @@ static void codegen_emit_anon_union(const tmodc__node__TNode* n, tmodc__codegen_
 void tmodc__codegen__codegen_common__codegen_common_struct_decl(const tmodc__node__TNode* n, tmodc__codegen__codegen_common__CodegenContext ctx)
 {
     size_t i = 0;
-    if (n == nil || (*(n)).kind != tmodc__node__NODE_STRUCT_DECL || ((*(n)).struct_decl).is_union)
+    if (n == nil || (*(n)).kind != 17 || ((*(n)).struct_decl).is_union)
     {
         tmodc__dynbuf__dynbuf_append((ctx).out, "/* TODO: codegen_common_struct_decl: invalid STRUCT node */\n");
                 return;
@@ -3492,7 +3492,7 @@ void tmodc__codegen__codegen_common__codegen_common_struct_decl(const tmodc__nod
 void tmodc__codegen__codegen_common__codegen_common_union_decl(const tmodc__node__TNode* n, tmodc__codegen__codegen_common__CodegenContext ctx)
 {
     size_t i = 0;
-    if (n == nil || (*(n)).kind != tmodc__node__NODE_STRUCT_DECL || !((*(n)).struct_decl).is_union)
+    if (n == nil || (*(n)).kind != 17 || !((*(n)).struct_decl).is_union)
     {
         tmodc__dynbuf__dynbuf_append((ctx).out, "/* TODO: codegen_common_union_decl: invalid UNION node */\n");
                 return;
@@ -3541,7 +3541,7 @@ void tmodc__codegen__codegen_common__codegen_common_union_decl(const tmodc__node
 void tmodc__codegen__codegen_common__codegen_common_enum_type(const tmodc__node__TNode* en, const char* type_name, size_t type_name_len, tmodc__codegen__codegen_common__CodegenContext ctx)
 {
     size_t i = {0};
-    if (en == nil || (*(en)).kind != tmodc__node__NODE_ENUM_TYPE || type_name == nil || type_name_len == 0)
+    if (en == nil || (*(en)).kind != 24 || type_name == nil || type_name_len == 0)
     {
         tmodc__dynbuf__dynbuf_append((ctx).out, "/* TODO: codegen_common_enum_type: invalid ENUM node */\n");
     }
@@ -3553,7 +3553,7 @@ void tmodc__codegen__codegen_common__codegen_common_enum_type(const tmodc__node_
         {
             {
                 const tmodc__node__TNode* item = ((*(en)).enum_type).elements[i - 1];
-                if (item == nil || (*(item)).kind != tmodc__node__NODE_ENUM_ITEM)
+                if (item == nil || (*(item)).kind != 25)
                 {
                                         /* INVARIANT (on loop exit) */
                     continue;
@@ -3594,7 +3594,7 @@ void tmodc__codegen__codegen_common__codegen_common_enum_type(const tmodc__node_
  */
 void tmodc__codegen__codegen_common__codegen_common_method_type(const tmodc__node__TNode* method, const tmodc__node__TNode* type_decl, tmodc__codegen__codegen_common__CodegenContext ctx)
 {
-    if (method == nil || (*(method)).kind != tmodc__node__NODE_METHOD_TYPE)
+    if (method == nil || (*(method)).kind != 19)
     {
         tmodc__dynbuf__dynbuf_append((ctx).out, "/* TODO: codegen_common_method_type: invalid METHOD_TYPE node */");
                 return;
@@ -3610,7 +3610,7 @@ void tmodc__codegen__codegen_common__codegen_common_method_type(const tmodc__nod
     tmodc__dynbuf__dynbuf_append((ctx).out, " (*");
     codegen_append_c_name((ctx).out, type_decl, ((*(type_decl)).type_decl).name, ((*(type_decl)).type_decl).name_len);
     tmodc__dynbuf__dynbuf_append((ctx).out, ")");
-    if (((*(method)).method_type).params != nil && ((*((*(method)).method_type).params)).kind == tmodc__node__NODE_PARAM_LIST)
+    if (((*(method)).method_type).params != nil && ((*((*(method)).method_type).params)).kind == 14)
     {
         tmodc__node__pNode plist = ((*(method)).method_type).params;
         tmodc__codegen__codegen_common__emit_param_list((ctx).out, ((*(plist)).param_list).params, ((*(plist)).param_list).count, true, ((*(plist)).param_list).has_ellipsis);
@@ -3648,27 +3648,27 @@ static bool codegen_expr_is_set(const tmodc__node__TNode* n)
     {
                 return false;
     }
-    if ((*(n)).kind == tmodc__node__NODE_PAREN)
+    if ((*(n)).kind == 47)
     {
                 return codegen_expr_is_set(((*(n)).paren).expr);
     }
-    if ((*(n)).kind == tmodc__node__NODE_ARRAY_LITERAL)
+    if ((*(n)).kind == 21)
     {
                 return ((*(n)).array_literal).is_set_ctor;
     }
-    if ((*(n)).kind == tmodc__node__NODE_IDENT && (*(n)).resolved_sym != nil)
+    if ((*(n)).kind == 52 && (*(n)).resolved_sym != nil)
     {
                 return codegen_type_is_set(((*(*(n)).resolved_sym)).symbol_type);
     }
-    if ((*(n)).kind == tmodc__node__NODE_CAST)
+    if ((*(n)).kind == 50)
     {
                 return codegen_type_is_set(((*(n)).cast_expr).target_type);
     }
-    if ((*(n)).kind == tmodc__node__NODE_CALL && (*(n)).resolved_sym != nil && ((*(*(n)).resolved_sym)).decl != nil && ((*((*(*(n)).resolved_sym)).decl)).kind == tmodc__node__NODE_FUNC_DECL)
+    if ((*(n)).kind == 53 && (*(n)).resolved_sym != nil && ((*(*(n)).resolved_sym)).decl != nil && ((*((*(*(n)).resolved_sym)).decl)).kind == 5)
     {
                 return codegen_type_is_set((((*((*(*(n)).resolved_sym)).decl)).proc_decl).return_type);
     }
-    if ((*(n)).kind == tmodc__node__NODE_BINARY && (((*(n)).binary).op == tmodc__lexer__Lexer__TOK_ADD || ((*(n)).binary).op == tmodc__lexer__Lexer__TOK_SUB || ((*(n)).binary).op == tmodc__lexer__Lexer__TOK_MUL))
+    if ((*(n)).kind == 48 && (((*(n)).binary).op == tmodc__lexer__Lexer__TOK_ADD || ((*(n)).binary).op == tmodc__lexer__Lexer__TOK_SUB || ((*(n)).binary).op == tmodc__lexer__Lexer__TOK_MUL))
     {
                 return codegen_expr_is_set(((*(n)).binary).left) || codegen_expr_is_set(((*(n)).binary).right);
     }
@@ -3677,7 +3677,7 @@ static bool codegen_expr_is_set(const tmodc__node__TNode* n)
 
 static bool codegen_emit_set_op(const tmodc__node__TNode* n, tmodc__codegen__codegen_common__CodegenContext ctx)
 {
-    if (n == nil || (*(n)).kind != tmodc__node__NODE_BINARY)
+    if (n == nil || (*(n)).kind != 48)
     {
                 return false;
     }
@@ -3747,17 +3747,17 @@ void tmodc__codegen__codegen_common__codegen_common_expr(const tmodc__node__TNod
     }
     switch ((*(n)).kind)
     {
-        case tmodc__node__NODE_IDENT:
+        case 52:
         {
             tmodc__codegen__codegen_common__emit_let_ident((ctx).out, n);
         }
         break;
-        case tmodc__node__NODE_LITERAL:
+        case 51:
         {
             tmodc__codegen__codegen_common__codegen_common_emit_literal(n, ctx);
         }
         break;
-        case tmodc__node__NODE_ARRAY_INDEX:
+        case 22:
         {
             if (((*(n)).array_index).index == nil && ((*(n)).array_index).range_end == nil)
             {
@@ -3807,12 +3807,12 @@ void tmodc__codegen__codegen_common__codegen_common_expr(const tmodc__node__TNod
             tmodc__dynbuf__dynbuf_append_char((ctx).out, ']');
         }
         break;
-        case tmodc__node__NODE_FIELD_ACCESS:
+        case 23:
         {
             tmodc__codegen__codegen_common__codegen_common_field_access(n, ctx);
         }
         break;
-        case tmodc__node__NODE_CALL:
+        case 53:
         {
             if (codegen_call_has_range(n) || codegen_call_has_slice_temp(n))
             {
@@ -3894,7 +3894,7 @@ void tmodc__codegen__codegen_common__codegen_common_expr(const tmodc__node__TNod
             }
         }
         break;
-        case tmodc__node__NODE_ASSIGN:
+        case 38:
         {
             const char* op_str = {0};
             tmodc__lexer__Lexer__TokenKind op = {0};
@@ -3959,7 +3959,7 @@ void tmodc__codegen__codegen_common__codegen_common_expr(const tmodc__node__TNod
             if (!packed_ && (codegen_slice_value_field(((*(n)).binary).left) != nil || codegen_slice_result_index(((*(n)).binary).left) != nil))
             {
                 fid = codegen_bare_slice_ident(((*(n)).binary).right);
-                if (fid != nil && (*(fid)).resolved_sym != nil && ((*(*(fid)).resolved_sym)).decl != nil && ((*((*(*(fid)).resolved_sym)).decl)).kind == tmodc__node__NODE_PARAM)
+                if (fid != nil && (*(fid)).resolved_sym != nil && ((*(*(fid)).resolved_sym)).decl != nil && ((*((*(*(fid)).resolved_sym)).decl)).kind == 13)
                 {
                     formal_ty = (((*((*(*(fid)).resolved_sym)).decl)).param).param_type;
                 }
@@ -3974,7 +3974,7 @@ void tmodc__codegen__codegen_common__codegen_common_expr(const tmodc__node__TNod
             }
         }
         break;
-        case tmodc__node__NODE_BINARY:
+        case 48:
         {
             if (codegen_emit_set_op(n, ctx))
             {
@@ -4025,7 +4025,7 @@ void tmodc__codegen__codegen_common__codegen_common_expr(const tmodc__node__TNod
             }
         }
         break;
-        case tmodc__node__NODE_TERNARY:
+        case 54:
         {
             tmodc__dynbuf__dynbuf_append_char((ctx).out, '(');
             tmodc__codegen__codegen_common__codegen_common_expr(((*(n)).ternary).cond, ctx);
@@ -4036,7 +4036,7 @@ void tmodc__codegen__codegen_common__codegen_common_expr(const tmodc__node__TNod
             tmodc__dynbuf__dynbuf_append_char((ctx).out, ')');
         }
         break;
-        case tmodc__node__NODE_CAST:
+        case 50:
         {
             if ((*(n)).upcast_depth > 0)
             {
@@ -4051,7 +4051,7 @@ void tmodc__codegen__codegen_common__codegen_common_expr(const tmodc__node__TNod
             }
         }
         break;
-        case tmodc__node__NODE_UNARY:
+        case 49:
         {
             if (((*(n)).unary).op == tmodc__lexer__Lexer__TOK_AT)
             {
@@ -4075,78 +4075,78 @@ void tmodc__codegen__codegen_common__codegen_common_expr(const tmodc__node__TNod
             tmodc__codegen__codegen_common__codegen_common_expr(((*(n)).unary).operand, ctx);
         }
         break;
-        case tmodc__node__NODE_PAREN:
+        case 47:
         {
             tmodc__dynbuf__dynbuf_append_char((ctx).out, '(');
             tmodc__codegen__codegen_common__codegen_common_expr(((*(n)).paren).expr, ctx);
             tmodc__dynbuf__dynbuf_append_char((ctx).out, ')');
         }
         break;
-        case tmodc__node__NODE_ARRAY_LITERAL:
+        case 21:
         {
             tmodc__codegen__codegen_common__codegen_common_array_literal(n, ctx);
         }
         break;
-        case tmodc__node__NODE_SIZEOF:
+        case 40:
         {
             tmodc__codegen__codegen_common__codegen_common_sizeof_expr(n, ctx);
         }
         break;
-        case tmodc__node__NODE_COUNTOF:
+        case 41:
         {
             tmodc__codegen__codegen_common__codegen_common_countof_expr(n, ctx);
         }
         break;
-        case tmodc__node__NODE_INC:
-        case tmodc__node__NODE_DEC:
+        case 42:
+        case 43:
         {
             tmodc__codegen__codegen_common__codegen_common_inc_dec(n, ctx, false);
         }
         break;
-        case tmodc__node__NODE_PREPROCESSOR:
+        case 2:
         {
             tmodc__codegen__codegen_common__codegen_common_preprocessor(n, ctx);
         }
         break;
-        case tmodc__node__NODE_DOC_COMMENT:
+        case 1:
         {
         }
         break;
-        case tmodc__node__NODE_SWITCH:
-        case tmodc__node__NODE_DEBUG:
-        case tmodc__node__NODE_PROGRAM:
-        case tmodc__node__NODE_PROC_DECL:
-        case tmodc__node__NODE_FUNC_DECL:
-        case tmodc__node__NODE_VAR_DECL:
-        case tmodc__node__NODE_CONST_DECL:
-        case tmodc__node__NODE_LET_DECL:
-        case tmodc__node__NODE_VAR_ITEM:
-        case tmodc__node__NODE_CONST_ITEM:
-        case tmodc__node__NODE_LET_ITEM:
-        case tmodc__node__NODE_TYPE_DECL:
-        case tmodc__node__NODE_PARAM:
-        case tmodc__node__NODE_PARAM_LIST:
-        case tmodc__node__NODE_IMPORT:
-        case tmodc__node__NODE_IMPORT_ITEM:
-        case tmodc__node__NODE_STRUCT_DECL:
-        case tmodc__node__NODE_FIELD_DECL:
-        case tmodc__node__NODE_METHOD_TYPE:
-        case tmodc__node__NODE_ARRAY_TYPE:
-        case tmodc__node__NODE_BLOCK:
-        case tmodc__node__NODE_IF:
-        case tmodc__node__NODE_ELSIF:
-        case tmodc__node__NODE_ELSE:
-        case tmodc__node__NODE_FOR:
-        case tmodc__node__NODE_WHILE:
-        case tmodc__node__NODE_REPEAT_UNTIL:
-        case tmodc__node__NODE_LOOP:
-        case tmodc__node__NODE_BREAK:
-        case tmodc__node__NODE_CONTINUE:
-        case tmodc__node__NODE_RETURN:
-        case tmodc__node__NODE_EXPR_STMT:
-        case tmodc__node__NODE_ASSERT:
-        case tmodc__node__NODE_DEFER:
-        case tmodc__node__NODE_DEFINE:
+        case 46:
+        case 45:
+        case 0:
+        case 4:
+        case 5:
+        case 6:
+        case 7:
+        case 8:
+        case 9:
+        case 10:
+        case 11:
+        case 12:
+        case 13:
+        case 14:
+        case 15:
+        case 16:
+        case 17:
+        case 18:
+        case 19:
+        case 20:
+        case 26:
+        case 27:
+        case 28:
+        case 29:
+        case 30:
+        case 31:
+        case 32:
+        case 33:
+        case 34:
+        case 35:
+        case 36:
+        case 37:
+        case 39:
+        case 44:
+        case 3:
         {
             tmodc__dynbuf__dynbuf_append((ctx).out, "/* TODO: codegen_common_expr: expr kind ");
             tmodc__dynbuf__dynbuf_append((ctx).out, tmodc__lexer__Lexer__TokenKind__to_string((tmodc__lexer__Lexer__TokenKind)((*(n)).token).kind));
@@ -4274,7 +4274,7 @@ void tmodc__codegen__codegen_common__codegen_common_emit_literal(const tmodc__no
 void tmodc__codegen__codegen_common__codegen_common_array_literal(const tmodc__node__TNode* n, tmodc__codegen__codegen_common__CodegenContext ctx)
 {
     size_t i = {0};
-    if (n == nil || (*(n)).kind != tmodc__node__NODE_ARRAY_LITERAL)
+    if (n == nil || (*(n)).kind != 21)
     {
         tmodc__dynbuf__dynbuf_append((ctx).out, "{0}");
                 return;
@@ -4314,7 +4314,7 @@ void tmodc__codegen__codegen_common__codegen_common_array_literal(const tmodc__n
     if (((*(n)).array_literal).count == 1)
     {
         const tmodc__node__TNode* elem = ((*(n)).array_literal).elements[0];
-        if (elem != nil && (*(elem)).kind == tmodc__node__NODE_LITERAL && ((*(elem)).token).length == 1 && ((*(elem)).token).start[0] == '0')
+        if (elem != nil && (*(elem)).kind == 51 && ((*(elem)).token).length == 1 && ((*(elem)).token).start[0] == '0')
         {
             tmodc__dynbuf__dynbuf_append((ctx).out, "{0}");
                         return;
@@ -4342,7 +4342,7 @@ void tmodc__codegen__codegen_common__codegen_common_array_literal(const tmodc__n
  */
 void tmodc__codegen__codegen_common__codegen_common_preprocessor(const tmodc__node__TNode* n, tmodc__codegen__codegen_common__CodegenContext ctx)
 {
-    if (n == nil || (*(n)).kind != tmodc__node__NODE_PREPROCESSOR)
+    if (n == nil || (*(n)).kind != 2)
     {
                 return;
     }
@@ -4355,7 +4355,7 @@ void tmodc__codegen__codegen_common__codegen_common_preprocessor(const tmodc__no
  */
 void tmodc__codegen__codegen_common__codegen_common_define(const tmodc__node__TNode* n, tmodc__codegen__codegen_common__CodegenContext ctx)
 {
-    if (n == nil || (*(n)).kind != tmodc__node__NODE_DEFINE)
+    if (n == nil || (*(n)).kind != 3)
     {
                 return;
     }
@@ -4420,7 +4420,7 @@ void tmodc__codegen__codegen_common__codegen_common_field_access(const tmodc__no
 void tmodc__codegen__codegen_common__codegen_common_countof_expr(const tmodc__node__TNode* n, tmodc__codegen__codegen_common__CodegenContext ctx)
 {
     char buf[64] = {0};
-    if (n == nil || (*(n)).kind != tmodc__node__NODE_COUNTOF)
+    if (n == nil || (*(n)).kind != 41)
     {
         tmodc__dynbuf__dynbuf_append((ctx).out, "((intger)0)");
                 return;
@@ -4466,7 +4466,7 @@ void tmodc__codegen__codegen_common__codegen_common_countof_expr(const tmodc__no
  */
 void tmodc__codegen__codegen_common__codegen_common_sizeof_expr(const tmodc__node__TNode* n, tmodc__codegen__codegen_common__CodegenContext ctx)
 {
-    if (n == nil || (*(n)).kind != tmodc__node__NODE_SIZEOF)
+    if (n == nil || (*(n)).kind != 40)
     {
         tmodc__dynbuf__dynbuf_append((ctx).out, "((integer)sizeof(0))");
                 return;
@@ -4510,7 +4510,7 @@ void tmodc__codegen__codegen_common__codegen_common_inc_dec(const tmodc__node__T
     tmodc__codegen__codegen_common__codegen_common_expr(((*(n)).binary).left, ctx);
     if (is_compound_l4000_c20)
     {
-        if ((*(n)).kind == tmodc__node__NODE_INC)
+        if ((*(n)).kind == 42)
         {
             tmodc__dynbuf__dynbuf_append((ctx).out, " += ");
         }
@@ -4522,7 +4522,7 @@ void tmodc__codegen__codegen_common__codegen_common_inc_dec(const tmodc__node__T
     }
     else
     {
-        if ((*(n)).kind == tmodc__node__NODE_INC)
+        if ((*(n)).kind == 42)
         {
             tmodc__dynbuf__dynbuf_append((ctx).out, "++");
         }
@@ -4574,7 +4574,7 @@ void tmodc__codegen__codegen_common__codegen_common_import(const tmodc__node__TN
     size_t package_len = 0;
     const char* unit_name = nil;
     size_t unit_len = 0;
-    if (n == nil || (*(n)).kind != tmodc__node__NODE_IMPORT)
+    if (n == nil || (*(n)).kind != 15)
     {
                 return;
     }
@@ -4587,7 +4587,7 @@ void tmodc__codegen__codegen_common__codegen_common_import(const tmodc__node__TN
     tmodc__dynbuf__dynbuf_append((ctx).out, "#include ");
     if (tmodc__mh__mh_reader__mh_path_is_mh(from_path, path_len))
     {
-        if ((ctx).ast != nil && (*((ctx).ast)).kind == tmodc__node__NODE_PROGRAM)
+        if ((ctx).ast != nil && (*((ctx).ast)).kind == 0)
         {
             package_path = ((*((ctx).ast)).program_decl).package_path;
             package_len = ((*((ctx).ast)).program_decl).package_path_len;

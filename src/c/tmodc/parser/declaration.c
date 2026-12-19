@@ -30,18 +30,18 @@ tmodc__node__pNode tmodc__parser__declaration__parse_item(tmodc__parser__parser_
     tmodc__ttype__pTType item_type = nil;
     tmodc__node__pNode initializer = nil;
     tmodc__node__pNode item = nil;
-    if ((item_token).kind != tmodc__lexer__Lexer__TOK_IDENT)
+    if ((item_token).kind != 1)
     {
         tmodc__parser__parser_common__error_at(p, "parse_item: expected identifier", true);
     }
     string name_start_l52_c19 = (item_token).start;
     size_t name_len_l53_c17 = (item_token).length;
     tmodc__parser__parser_common__advance(p);
-    if (tmodc__parser__parser_common__match(p, tmodc__lexer__Lexer__TOK_COLON))
+    if (tmodc__parser__parser_common__match(p, 13))
     {
         item_type = tmodc__parser__parser_main__TParser__parse_return_type(&(*p));
     }
-    if (tmodc__parser__parser_common__match(p, tmodc__lexer__Lexer__TOK_EQ))
+    if (tmodc__parser__parser_common__match(p, 30))
     {
         initializer = tmodc__parser__parser_main__TParser__parse_expr(&(*p));
         if (initializer == nil)
@@ -171,7 +171,7 @@ tmodc__node__pNode tmodc__parser__declaration__parse_var_decl(tmodc__parser__par
             tmodc__arena__arena_append_ptr(((*p)).arena, (tmodc__arena__ppvoid)(&(((*decl)).var_decl).items), &(((*decl)).var_decl).count, &(((*decl)).var_decl).capacity, item);
         }
     }
-    while (!(!tmodc__parser__parser_common__match(p, tmodc__lexer__Lexer__TOK_COMMA)));
+    while (!(!tmodc__parser__parser_common__match(p, 16)));
     apply_grouped_trailing_types(p, (((*decl)).var_decl).items, (((*decl)).var_decl).count, "var");
     if (!tmodc__parser__parser_common__matchEOS(p))
     {
@@ -216,7 +216,7 @@ tmodc__node__pNode tmodc__parser__declaration__parse_const_decl(tmodc__parser__p
             tmodc__arena__arena_append_ptr(((*p)).arena, (tmodc__arena__ppvoid)(&(((*decl)).const_decl).items), &(((*decl)).const_decl).count, &(((*decl)).const_decl).capacity, item);
         }
     }
-    while (!(!tmodc__parser__parser_common__match(p, tmodc__lexer__Lexer__TOK_COMMA)));
+    while (!(!tmodc__parser__parser_common__match(p, 16)));
     apply_grouped_trailing_types(p, (((*decl)).const_decl).items, (((*decl)).const_decl).count, "const");
     if (!tmodc__parser__parser_common__matchEOS(p))
     {
@@ -251,7 +251,7 @@ tmodc__node__pNode tmodc__parser__declaration__parse_let_decl(tmodc__parser__par
             tmodc__arena__arena_append_ptr(((*p)).arena, (tmodc__arena__ppvoid)(&(((*decl)).let_decl).items), &(((*decl)).let_decl).count, &(((*decl)).let_decl).capacity, item);
         }
     }
-    while (!(!tmodc__parser__parser_common__match(p, tmodc__lexer__Lexer__TOK_COMMA)));
+    while (!(!tmodc__parser__parser_common__match(p, 16)));
     apply_grouped_trailing_types(p, (((*decl)).let_decl).items, (((*decl)).let_decl).count, "let");
     if (!tmodc__parser__parser_common__matchEOS(p))
     {
@@ -283,7 +283,7 @@ tmodc__node__pNode tmodc__parser__declaration__parse_type_decl(tmodc__parser__pa
             string name_start = {0};
             size_t name_len = 0;
             tmodc__parser__parser_common__skip_layout_breaks(p);
-            if ((((*p)).current).kind != tmodc__lexer__Lexer__TOK_IDENT)
+            if ((((*p)).current).kind != 1)
             {
                 tmodc__parser__parser_common__error_at(p, "parse_type_decl: expected identifier after TYPE", true);
             }
@@ -291,7 +291,7 @@ tmodc__node__pNode tmodc__parser__declaration__parse_type_decl(tmodc__parser__pa
             name_len = (((*p)).current).length;
             tmodc__parser__parser_main__TParser__register_type_name(&(*p), name_start, name_len);
             tmodc__parser__parser_common__advance(p);
-            if (tmodc__parser__parser_common__match(p, tmodc__lexer__Lexer__TOK_KEYWORD_FORWARD))
+            if (tmodc__parser__parser_common__match(p, 73))
             {
                 (((*decl)).type_decl).is_forward = true;
                 (((*decl)).type_decl).is_extern = false;
@@ -302,10 +302,10 @@ tmodc__node__pNode tmodc__parser__declaration__parse_type_decl(tmodc__parser__pa
             }
             else
             {
-                tmodc__parser__parser_common__consume(p, tmodc__lexer__Lexer__TOK_EQ, "parse_type_decl: Expected '=' after type name in TYPE declaration");
+                tmodc__parser__parser_common__consume(p, 30, "parse_type_decl: Expected '=' after type name in TYPE declaration");
                 (((*decl)).type_decl).is_forward = false;
-                bool is_packed_l341_c26 = tmodc__parser__parser_common__match(p, tmodc__lexer__Lexer__TOK_KEYWORD_PACKED);
-                if (tmodc__parser__parser_common__check(p, tmodc__lexer__Lexer__TOK_KEYWORD_STRUCT))
+                bool is_packed_l341_c26 = tmodc__parser__parser_common__match(p, 121);
+                if (tmodc__parser__parser_common__check(p, 107))
                 {
                     tmodc__node__pNode struct_node = tmodc__parser__declaration__parse_struct_type(p);
                     (((*struct_node)).struct_decl).name = name_start;
@@ -316,7 +316,7 @@ tmodc__node__pNode tmodc__parser__declaration__parse_type_decl(tmodc__parser__pa
                     (((*decl)).type_decl).method_type = nil;
                     (((*decl)).type_decl).enum_type = nil;
                 }
-                else if (tmodc__parser__parser_common__check(p, tmodc__lexer__Lexer__TOK_KEYWORD_UNION))
+                else if (tmodc__parser__parser_common__check(p, 109))
                 {
                     tmodc__node__pNode u = tmodc__parser__declaration__parse_union_type(p);
                     (((*u)).struct_decl).name = name_start;
@@ -327,7 +327,7 @@ tmodc__node__pNode tmodc__parser__declaration__parse_type_decl(tmodc__parser__pa
                     (((*decl)).type_decl).method_type = nil;
                     (((*decl)).type_decl).enum_type = nil;
                 }
-                else if (tmodc__parser__parser_common__check(p, tmodc__lexer__Lexer__TOK_KEYWORD_PROCEDURE) || tmodc__parser__parser_common__check(p, tmodc__lexer__Lexer__TOK_KEYWORD_FUNCTION))
+                else if (tmodc__parser__parser_common__check(p, 71) || tmodc__parser__parser_common__check(p, 72))
                 {
                     tmodc__node__pNode mtype = tmodc__parser__declaration__parse_method_type(p);
                     (((*decl)).type_decl).method_type = mtype;
@@ -335,7 +335,7 @@ tmodc__node__pNode tmodc__parser__declaration__parse_type_decl(tmodc__parser__pa
                     (((*decl)).type_decl).defined_type = nil;
                     (((*decl)).type_decl).enum_type = nil;
                 }
-                else if (tmodc__parser__parser_common__check(p, tmodc__lexer__Lexer__TOK_KEYWORD_ENUM))
+                else if (tmodc__parser__parser_common__check(p, 117))
                 {
                     tmodc__node__pNode enum_node = tmodc__parser__declaration__parse_enum_type(p);
                     (((*decl)).type_decl).enum_type = enum_node;
@@ -355,7 +355,7 @@ tmodc__node__pNode tmodc__parser__declaration__parse_type_decl(tmodc__parser__pa
             (((*decl)).type_decl).name = name_start;
             (((*decl)).type_decl).name_len = name_len;
             (((*decl)).type_decl).initializer = nil;
-            if (!tmodc__parser__parser_common__match(p, tmodc__lexer__Lexer__TOK_COMMA))
+            if (!tmodc__parser__parser_common__match(p, 16))
             {
                                 /* INVARIANT (on loop exit) */
                 break;
@@ -383,8 +383,8 @@ tmodc__node__pNode tmodc__parser__declaration__parse_extern_type_decl(tmodc__par
     string name_start = {0};
     size_t name_len = {0};
     tmodc__node__pNode decl = nil;
-    tmodc__parser__parser_common__consume(p, tmodc__lexer__Lexer__TOK_KEYWORD_TYPE, "parse_extern_type_decl: expected TYPE after EXTERN");
-    if ((((*p)).current).kind != tmodc__lexer__Lexer__TOK_IDENT)
+    tmodc__parser__parser_common__consume(p, 85, "parse_extern_type_decl: expected TYPE after EXTERN");
+    if ((((*p)).current).kind != 1)
     {
         tmodc__parser__parser_common__error_at(p, "parse_extern_type_decl: expected identifier after EXTERN TYPE", true);
     }
@@ -404,13 +404,13 @@ tmodc__node__pNode tmodc__parser__declaration__parse_extern_type_decl(tmodc__par
     (((*decl)).type_decl).is_extern_struct = false;
     (((*decl)).type_decl).c_tag_name = nil;
     (((*decl)).type_decl).c_tag_name_len = 0;
-    if (tmodc__parser__parser_common__match(p, tmodc__lexer__Lexer__TOK_EQ))
+    if (tmodc__parser__parser_common__match(p, 30))
     {
-        if (tmodc__parser__parser_common__match(p, tmodc__lexer__Lexer__TOK_KEYWORD_STRUCT))
+        if (tmodc__parser__parser_common__match(p, 107))
         {
             (((*decl)).type_decl).is_extern_struct = true;
             (((*decl)).type_decl).defined_type = nil;
-            if ((((*p)).current).kind == tmodc__lexer__Lexer__TOK_IDENT)
+            if ((((*p)).current).kind == 1)
             {
                 (((*decl)).type_decl).c_tag_name = (((*p)).current).start;
                 (((*decl)).type_decl).c_tag_name_len = (((*p)).current).length;
@@ -446,21 +446,21 @@ tmodc__node__pNode tmodc__parser__declaration__parse_param(tmodc__parser__parser
     size_t name_len = {0};
     tmodc__ttype__pTType item_type = nil;
     tmodc__node__pNode param_node = nil;
-    bool is_const_l482_c17 = tmodc__parser__parser_common__match(p, tmodc__lexer__Lexer__TOK_KEYWORD_CONST);
-    bool is_var_l483_c15 = tmodc__parser__parser_common__match(p, tmodc__lexer__Lexer__TOK_KEYWORD_VAR);
-    bool is_ref_l484_c15 = tmodc__parser__parser_common__match(p, tmodc__lexer__Lexer__TOK_KEYWORD_REF);
+    bool is_const_l482_c17 = tmodc__parser__parser_common__match(p, 78);
+    bool is_var_l483_c15 = tmodc__parser__parser_common__match(p, 75);
+    bool is_ref_l484_c15 = tmodc__parser__parser_common__match(p, 113);
     if (is_var_l483_c15 && (is_const_l482_c17 || is_ref_l484_c15))
     {
         tmodc__parser__parser_common__error_at(p, "parse_param: VAR cannot be combined with CONST or REF", true);
     }
-    if ((((*p)).current).kind != tmodc__lexer__Lexer__TOK_IDENT)
+    if ((((*p)).current).kind != 1)
     {
         tmodc__parser__parser_common__error_at(p, "parse_param: expected parameter name (identifier)", true);
     }
     name_start = (((*p)).current).start;
     name_len = (((*p)).current).length;
     tmodc__parser__parser_common__advance(p);
-    tmodc__parser__parser_common__consume(p, tmodc__lexer__Lexer__TOK_COLON, "parse_param: expected ':' after parameter name");
+    tmodc__parser__parser_common__consume(p, 13, "parse_param: expected ':' after parameter name");
     item_type = tmodc__parser__parser_main__TParser__parse_return_type(&(*p));
     param_node = tmodc__node__node_create(((*p)).arena, tmodc__node__NODE_PARAM, ((*p)).current);
     (((*param_node)).param).name = name_start;
@@ -483,7 +483,7 @@ tmodc__node__pNode tmodc__parser__declaration__parse_param_list(tmodc__parser__p
 {
     assert(p != nil); /* precondition */
     tmodc__node__pNode list = nil;
-    if (!tmodc__parser__parser_common__match(p, tmodc__lexer__Lexer__TOK_LPAREN))
+    if (!tmodc__parser__parser_common__match(p, 17))
     {
                 return nil;
     }
@@ -492,12 +492,12 @@ tmodc__node__pNode tmodc__parser__declaration__parse_param_list(tmodc__parser__p
     (((*list)).param_list).count = 0;
     (((*list)).param_list).capacity = 0;
     (((*list)).param_list).has_ellipsis = false;
-    while (!tmodc__parser__parser_common__check(p, tmodc__lexer__Lexer__TOK_RPAREN) && !tmodc__parser__parser_common__check(p, tmodc__lexer__Lexer__TOK_EOF))
+    while (!tmodc__parser__parser_common__check(p, 18) && !tmodc__parser__parser_common__check(p, 0))
     {
         {
             tmodc__node__pNode param = {0};
             tmodc__parser__parser_common__skip_layout_breaks(p);
-            if (tmodc__parser__parser_common__check(p, tmodc__lexer__Lexer__TOK_DOT_DOT_DOT))
+            if (tmodc__parser__parser_common__check(p, 39))
             {
                 if ((((*list)).param_list).count == 0)
                 {
@@ -509,7 +509,7 @@ tmodc__node__pNode tmodc__parser__declaration__parse_param_list(tmodc__parser__p
                 }
                 tmodc__parser__parser_common__advance(p);
                 (((*list)).param_list).has_ellipsis = true;
-                if (tmodc__parser__parser_common__match(p, tmodc__lexer__Lexer__TOK_COMMA))
+                if (tmodc__parser__parser_common__match(p, 16))
                 {
                     tmodc__parser__parser_common__error_at(p, "parse_param_list: '...' must be the last formal", true);
                 }
@@ -523,25 +523,25 @@ tmodc__node__pNode tmodc__parser__declaration__parse_param_list(tmodc__parser__p
                 break;
             }
             tmodc__arena__arena_append_ptr(((*p)).arena, (tmodc__arena__ppvoid)(&(((*list)).param_list).params), &(((*list)).param_list).count, &(((*list)).param_list).capacity, param);
-            if (!tmodc__parser__parser_common__match(p, tmodc__lexer__Lexer__TOK_COMMA))
+            if (!tmodc__parser__parser_common__match(p, 16))
             {
                                 /* INVARIANT (on loop exit) */
                 break;
             }
         }
     }
-    if (tmodc__parser__parser_common__check(p, tmodc__lexer__Lexer__TOK_DOT_DOT_DOT))
+    if (tmodc__parser__parser_common__check(p, 39))
     {
         tmodc__parser__parser_common__error_at(p, "parse_param_list: expected ',' before '...'", true);
     }
-    tmodc__parser__parser_common__consume(p, tmodc__lexer__Lexer__TOK_RPAREN, "parse_param_list: expected ')' after parameter list");
+    tmodc__parser__parser_common__consume(p, 18, "parse_param_list: expected ')' after parameter list");
         return list;
 }
 
 /**
  * Parse PROCEDURE or FUNCTION declaration.
  * Grammar:
- *      method-prototype = [ "RECURSIVE" ] ( "PROCEDURE" | "FUNCTION" )
+ *      method-prototype = [ "INFIX" ] [ "RECURSIVE" ] ( "PROCEDURE" | "FUNCTION" )
  *          qualified-method_name formal_parameters EOS ;
  *      qualified-method-name = type-identifier "::" identifier | identifier ;
  *
@@ -549,35 +549,36 @@ tmodc__node__pNode tmodc__parser__declaration__parse_param_list(tmodc__parser__p
  *  function Counter::get(self: Counter): integer
  *
  * Returns NODE_PROC_DECL or NODE_FUNC_DECL.
- * Exits on fatal error.
+ * Exit on fatal error.
  */
-tmodc__node__pNode tmodc__parser__declaration__parse_proc_or_func_decl(tmodc__parser__parser_common__pParser p, bool exported, bool is_recursive, bool is_extern)
+tmodc__node__pNode tmodc__parser__declaration__parse_proc_or_func_decl(tmodc__parser__parser_common__pParser p, bool exported, bool is_recursive, bool is_extern, bool is_infix)
 {
     assert(p != nil); /* precondition */
     tmodc__lexer__Lexer__TToken proc_token = ((*p)).current;
-    bool is_function_l605_c20 = ((proc_token).kind == tmodc__lexer__Lexer__TOK_KEYWORD_FUNCTION);
+    bool is_function_l606_c20 = ((proc_token).kind == 72);
     bool is_forward = false;
     tmodc__node__pNode n = nil;
     tmodc__parser__parser_common__advance(p);
-    n = tmodc__node__node_create(((*p)).arena, (is_function_l605_c20 ? tmodc__node__NODE_FUNC_DECL : tmodc__node__NODE_PROC_DECL), proc_token);
+    n = tmodc__node__node_create(((*p)).arena, (is_function_l606_c20 ? tmodc__node__NODE_FUNC_DECL : tmodc__node__NODE_PROC_DECL), proc_token);
     (((*n)).proc_decl).is_exported = exported;
-    (((*n)).proc_decl).is_function = is_function_l605_c20;
+    (((*n)).proc_decl).is_function = is_function_l606_c20;
     (((*n)).proc_decl).is_recursive = is_recursive;
+    (((*n)).proc_decl).is_infix = is_infix;
     (((*n)).proc_decl).is_forward = false;
     (((*n)).proc_decl).is_extern = is_extern;
     (((*n)).proc_decl).method_owner = nil;
     (((*n)).proc_decl).method_owner_len = 0;
     (((*n)).proc_decl).params = nil;
-    if ((((*p)).current).kind != tmodc__lexer__Lexer__TOK_IDENT)
+    if ((((*p)).current).kind != 1)
     {
         tmodc__parser__parser_common__error_at(p, "parse_proc_or_func_decl: expected procedure or function name", true);
     }
     {
         tmodc__lexer__Lexer__TToken first = ((*p)).current;
         tmodc__parser__parser_common__advance(p);
-        if (tmodc__parser__parser_common__match(p, tmodc__lexer__Lexer__TOK_COLON_COLON))
+        if (tmodc__parser__parser_common__match(p, 14))
         {
-            if ((((*p)).current).kind != tmodc__lexer__Lexer__TOK_IDENT)
+            if ((((*p)).current).kind != 1)
             {
                 tmodc__parser__parser_common__error_at(p, "parse_proc_or_func_decl: expected method name after '::'", true);
             }
@@ -594,9 +595,9 @@ tmodc__node__pNode tmodc__parser__declaration__parse_proc_or_func_decl(tmodc__pa
         }
     }
     (((*n)).proc_decl).params = tmodc__parser__declaration__parse_param_list(p);
-    if (is_function_l605_c20)
+    if (is_function_l606_c20)
     {
-        if (tmodc__parser__parser_common__match(p, tmodc__lexer__Lexer__TOK_COLON))
+        if (tmodc__parser__parser_common__match(p, 13))
         {
             (((*n)).proc_decl).return_type = tmodc__parser__parser_main__TParser__parse_return_type(&(*p));
         }
@@ -609,7 +610,7 @@ tmodc__node__pNode tmodc__parser__declaration__parse_proc_or_func_decl(tmodc__pa
     {
         (((*n)).proc_decl).return_type = nil;
     }
-    is_forward = tmodc__parser__parser_common__match(p, tmodc__lexer__Lexer__TOK_KEYWORD_FORWARD);
+    is_forward = tmodc__parser__parser_common__match(p, 73);
     (((*n)).proc_decl).is_forward = is_forward;
     tmodc__parser__parser_common__skip_empty_statements(p);
     if (is_extern || is_forward)
@@ -617,7 +618,7 @@ tmodc__node__pNode tmodc__parser__declaration__parse_proc_or_func_decl(tmodc__pa
         (tmodc__parser__parser_common__matchEOS(p));
         (((*n)).proc_decl).body = nil;
     }
-    else if (tmodc__parser__parser_common__check(p, tmodc__lexer__Lexer__TOK_KEYWORD_BEGIN))
+    else if (tmodc__parser__parser_common__check(p, 54))
     {
         (((*n)).proc_decl).body = tmodc__parser__parser_main__TParser__parse_block(&(*p));
     }
@@ -642,15 +643,15 @@ tmodc__node__pNode tmodc__parser__declaration__parse_struct_type(tmodc__parser__
 {
     assert(p != nil); /* precondition */
     tmodc__lexer__Lexer__TToken struct_token = ((*p)).current;
-    bool is_packed = tmodc__parser__parser_common__match(p, tmodc__lexer__Lexer__TOK_KEYWORD_PACKED);
+    bool is_packed = tmodc__parser__parser_common__match(p, 121);
     string name = nil;
     size_t name_len = 0;
     tmodc__ttype__pTType extends_type = nil;
     tmodc__node__pNode s = nil;
-    tmodc__parser__parser_common__consume(p, tmodc__lexer__Lexer__TOK_KEYWORD_STRUCT, "parse_struct_type: expected STRUCT ... = ");
-    if (tmodc__parser__parser_common__match(p, tmodc__lexer__Lexer__TOK_KEYWORD_EXTENDS))
+    tmodc__parser__parser_common__consume(p, 107, "parse_struct_type: expected STRUCT ... = ");
+    if (tmodc__parser__parser_common__match(p, 108))
     {
-        if ((((*p)).current).kind != tmodc__lexer__Lexer__TOK_IDENT)
+        if ((((*p)).current).kind != 1)
         {
             tmodc__parser__parser_common__error_at(p, "parse_struct_type: expected type idnetifer after EXTENDS", true);
         }
@@ -676,12 +677,12 @@ tmodc__node__pNode tmodc__parser__declaration__parse_struct_type(tmodc__parser__
             tmodc__node__pNode finit = nil;
             tmodc__node__pNode field = nil;
             tmodc__parser__parser_common__skip_empty_statements(p);
-            if (tmodc__parser__parser_common__check(p, tmodc__lexer__Lexer__TOK_KEYWORD_END) || tmodc__parser__parser_common__check(p, tmodc__lexer__Lexer__TOK_EOF))
+            if (tmodc__parser__parser_common__check(p, 55) || tmodc__parser__parser_common__check(p, 0))
             {
                                 /* INVARIANT (on loop exit) */
                 break;
             }
-            if (tmodc__parser__parser_common__check(p, tmodc__lexer__Lexer__TOK_KEYWORD_UNION))
+            if (tmodc__parser__parser_common__check(p, 109))
             {
                 tmodc__node__pNode u = tmodc__parser__declaration__parse_union_type(p);
                 (((*u)).struct_decl).name = nil;
@@ -696,18 +697,18 @@ tmodc__node__pNode tmodc__parser__declaration__parse_struct_type(tmodc__parser__
             }
             else
             {
-                if ((((*p)).current).kind != tmodc__lexer__Lexer__TOK_IDENT)
+                if ((((*p)).current).kind != 1)
                 {
                     tmodc__parser__parser_common__error_at(p, "parse_struct_type: expected field name (identifier) in struct", true);
                 }
                 fname = (((*p)).current).start;
                 flen = (((*p)).current).length;
                 tmodc__parser__parser_common__advance(p);
-                if (tmodc__parser__parser_common__match(p, tmodc__lexer__Lexer__TOK_COLON))
+                if (tmodc__parser__parser_common__match(p, 13))
                 {
                     ftype = tmodc__parser__parser_main__TParser__parse_return_type(&(*p));
                 }
-                if (tmodc__parser__parser_common__match(p, tmodc__lexer__Lexer__TOK_EQ))
+                if (tmodc__parser__parser_common__match(p, 30))
                 {
                     finit = tmodc__parser__parser_main__TParser__parse_const_expression(&(*p));
                 }
@@ -722,7 +723,7 @@ tmodc__node__pNode tmodc__parser__declaration__parse_struct_type(tmodc__parser__
             (tmodc__parser__parser_common__matchEOS(p));
         }
     }
-    tmodc__parser__parser_common__consume(p, tmodc__lexer__Lexer__TOK_KEYWORD_END, "parse_struct_type: expected 'END' after struct fields");
+    tmodc__parser__parser_common__consume(p, 55, "parse_struct_type: expected 'END' after struct fields");
     /* ENSURE (on return) */
     assert(s != nil); /* postcodition */
     return s;
@@ -743,7 +744,7 @@ tmodc__node__pNode tmodc__parser__declaration__parse_union_type(tmodc__parser__p
     string name = nil;
     size_t name_len = 0;
     tmodc__node__pNode u = nil;
-    tmodc__parser__parser_common__consume(p, tmodc__lexer__Lexer__TOK_KEYWORD_UNION, "parse_untion_type: expected UNION");
+    tmodc__parser__parser_common__consume(p, 109, "parse_untion_type: expected UNION");
     u = tmodc__node__node_create(((*p)).arena, tmodc__node__NODE_STRUCT_DECL, union_token);
     (((*u)).struct_decl).name = name;
     (((*u)).struct_decl).name_len = name_len;
@@ -761,12 +762,12 @@ tmodc__node__pNode tmodc__parser__declaration__parse_union_type(tmodc__parser__p
             tmodc__node__pNode finit = nil;
             tmodc__node__pNode field = nil;
             tmodc__parser__parser_common__skip_empty_statements(p);
-            if (tmodc__parser__parser_common__check(p, tmodc__lexer__Lexer__TOK_KEYWORD_END) || tmodc__parser__parser_common__check(p, tmodc__lexer__Lexer__TOK_EOF))
+            if (tmodc__parser__parser_common__check(p, 55) || tmodc__parser__parser_common__check(p, 0))
             {
                                 /* INVARIANT (on loop exit) */
                 break;
             }
-            if (tmodc__parser__parser_common__check(p, tmodc__lexer__Lexer__TOK_KEYWORD_UNION))
+            if (tmodc__parser__parser_common__check(p, 109))
             {
                 tmodc__node__pNode inner = tmodc__parser__declaration__parse_union_type(p);
                 (((*inner)).struct_decl).name = nil;
@@ -781,18 +782,18 @@ tmodc__node__pNode tmodc__parser__declaration__parse_union_type(tmodc__parser__p
             }
             else
             {
-                if ((((*p)).current).kind != tmodc__lexer__Lexer__TOK_IDENT)
+                if ((((*p)).current).kind != 1)
                 {
                     tmodc__parser__parser_common__error_at(p, "parse_union_type: expected field name (identifier) in UNION", true);
                 }
                 fname = (((*p)).current).start;
                 flen = (((*p)).current).length;
                 tmodc__parser__parser_common__advance(p);
-                if (tmodc__parser__parser_common__match(p, tmodc__lexer__Lexer__TOK_COLON))
+                if (tmodc__parser__parser_common__match(p, 13))
                 {
                     ftype = tmodc__parser__parser_main__TParser__parse_return_type(&(*p));
                 }
-                if (tmodc__parser__parser_common__match(p, tmodc__lexer__Lexer__TOK_EQ))
+                if (tmodc__parser__parser_common__match(p, 30))
                 {
                     finit = tmodc__parser__parser_main__TParser__parse_const_expression(&(*p));
                 }
@@ -807,7 +808,7 @@ tmodc__node__pNode tmodc__parser__declaration__parse_union_type(tmodc__parser__p
             tmodc__parser__parser_common__matchEOS(p);
         }
     }
-    tmodc__parser__parser_common__consume(p, tmodc__lexer__Lexer__TOK_KEYWORD_END, "parse_union_type: expected 'END' after union fields");
+    tmodc__parser__parser_common__consume(p, 55, "parse_union_type: expected 'END' after union fields");
     /* ENSURE (on return) */
     assert(u != nil); /* postcodition */
     return u;
@@ -827,7 +828,7 @@ tmodc__node__pNode tmodc__parser__declaration__parse_method_type(tmodc__parser__
 {
     assert(p != nil); /* precondition */
     tmodc__lexer__Lexer__TToken type_token = ((*p)).current;
-    bool is_function = ((type_token).kind == tmodc__lexer__Lexer__TOK_KEYWORD_FUNCTION);
+    bool is_function = ((type_token).kind == 72);
     tmodc__node__pNode n = nil;
     tmodc__parser__parser_common__advance(p);
     n = tmodc__node__node_create(((*p)).arena, tmodc__node__NODE_METHOD_TYPE, type_token);
@@ -837,7 +838,7 @@ tmodc__node__pNode tmodc__parser__declaration__parse_method_type(tmodc__parser__
     (((*n)).method_type).params = tmodc__parser__declaration__parse_param_list(p);
     if (is_function)
     {
-        if (tmodc__parser__parser_common__match(p, tmodc__lexer__Lexer__TOK_COLON))
+        if (tmodc__parser__parser_common__match(p, 13))
         {
             (((*n)).method_type).return_type = tmodc__parser__parser_main__TParser__parse_return_type(&(*p));
         }
@@ -861,7 +862,7 @@ static tmodc__node__pNode parse_enum_item(tmodc__parser__parser_common__pParser 
     string name = {0};
     size_t name_len = {0};
     tmodc__node__pNode item = nil;
-    if ((((*p)).current).kind != tmodc__lexer__Lexer__TOK_IDENT)
+    if ((((*p)).current).kind != 1)
     {
                 return nil;
     }
@@ -873,7 +874,7 @@ static tmodc__node__pNode parse_enum_item(tmodc__parser__parser_common__pParser 
     (((*item)).enum_item).name = name;
     (((*item)).enum_item).name_len = name_len;
     (((*item)).enum_item).value = nil;
-    if (tmodc__parser__parser_common__match(p, tmodc__lexer__Lexer__TOK_EQ))
+    if (tmodc__parser__parser_common__match(p, 30))
     {
         (((*item)).enum_item).value = tmodc__parser__parser_main__TParser__parse_const_expression(&(*p));
     }
@@ -893,7 +894,7 @@ tmodc__node__pNode tmodc__parser__declaration__parse_enum_type(tmodc__parser__pa
     assert(p != nil); /* precondition */
     tmodc__lexer__Lexer__TToken enum_token = ((*p)).current;
     tmodc__node__pNode e = nil;
-    tmodc__parser__parser_common__consume(p, tmodc__lexer__Lexer__TOK_KEYWORD_ENUM, "parse_enum_type: expected ENUM");
+    tmodc__parser__parser_common__consume(p, 117, "parse_enum_type: expected ENUM");
     e = tmodc__node__node_create(((*p)).arena, tmodc__node__NODE_ENUM_TYPE, enum_token);
     (((*e)).enum_type).name = nil;
     (((*e)).enum_type).name_len = 0;
@@ -901,7 +902,7 @@ tmodc__node__pNode tmodc__parser__declaration__parse_enum_type(tmodc__parser__pa
     (((*e)).enum_type).count = 0;
     (((*e)).enum_type).capacity = 0;
     (tmodc__parser__parser_common__matchEOS(p));
-    while (!tmodc__parser__parser_common__check(p, tmodc__lexer__Lexer__TOK_KEYWORD_END) && !tmodc__parser__parser_common__isEOF(p))
+    while (!tmodc__parser__parser_common__check(p, 55) && !tmodc__parser__parser_common__isEOF(p))
     {
         {
             tmodc__node__pNode item = nil;
@@ -914,14 +915,14 @@ tmodc__node__pNode tmodc__parser__declaration__parse_enum_type(tmodc__parser__pa
                 break;
             }
             tmodc__arena__arena_append_ptr(((*p)).arena, (tmodc__arena__ppvoid)(&(((*e)).enum_type).elements), &(((*e)).enum_type).count, &(((*e)).enum_type).capacity, item);
-            if (tmodc__parser__parser_common__match(p, tmodc__lexer__Lexer__TOK_COMMA))
+            if (tmodc__parser__parser_common__match(p, 16))
             {
                 tmodc__parser__parser_common__skip_layout_breaks(p);
                                 /* INVARIANT (on loop exit) */
                 continue;
             }
             tmodc__parser__parser_common__skip_layout_breaks(p);
-            if (tmodc__parser__parser_common__check(p, tmodc__lexer__Lexer__TOK_KEYWORD_END))
+            if (tmodc__parser__parser_common__check(p, 55))
             {
                                 /* INVARIANT (on loop exit) */
                 break;
@@ -933,7 +934,7 @@ tmodc__node__pNode tmodc__parser__declaration__parse_enum_type(tmodc__parser__pa
     {
         tmodc__parser__parser_common__error_at(p, "parse_enum_type: enum requires at least one member", true);
     }
-    tmodc__parser__parser_common__consume(p, tmodc__lexer__Lexer__TOK_KEYWORD_END, "parse_enum_type: expected END after enum members");
+    tmodc__parser__parser_common__consume(p, 55, "parse_enum_type: expected END after enum members");
     /* ENSURE (on return) */
     assert(e != nil); /* postcodition */
     return e;

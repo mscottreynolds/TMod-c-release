@@ -83,6 +83,7 @@ export type MhExport = struct
 	// Type-bound method metadata (optional tail after completeness).
 	is_method:			bool 		// true if instance|static Owner present
 	is_instance:		bool 		// meaningful only if is_method
+	is_infix: 			bool 		// export infix procedure|function
 	method_owner:		^char 		// owner type name; nil if not a method
 	method_owner_len:	size_t
 
@@ -1565,6 +1566,7 @@ begin
 	var exp: MhExport
 	var owner: ^char = nil
 	var owner_len: size_t = 0
+	var is_infix: bool = false
 	var is_method: bool = false
 	var is_instance: bool = false
 
@@ -1576,6 +1578,9 @@ begin
 		is_extern := true
 	end
 
+	if mh_match_word(@p, end_, "infix") then
+		is_infix := true
+	end
 	if mh_match_word(@p, end_, "procedure") then
 		kind := MH_KIND_PROCEDURE
 	elsif mh_match_word(@p, end_, "function") then
@@ -1592,6 +1597,10 @@ begin
 		kind := MH_KIND_DEFINE
 	else
 		mh_fatal(path, line_no, "mh_parse_export_line: expected export kind")
+	end
+	if is_infix and kind <> MH_KIND_PROCEDURE and kind <> MH_KIND_FUNCTION then
+		mh_fatal(path, line_no,
+			"mh_parse_export_line: infix requires procedure or function")
 	end
 
 	if not mh_read_ident(@p, end_, @name, @name_len) then
@@ -1632,6 +1641,7 @@ begin
 	exp.name_len			:= name_len
 	exp.is_method 			:= is_method
 	exp.is_instance 		:= is_instance
+	exp.is_infix 			:= is_infix
 	exp.method_owner 		:= nil
 	exp.method_owner_len 	:= 0
 

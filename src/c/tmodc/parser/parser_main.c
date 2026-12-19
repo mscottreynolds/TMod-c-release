@@ -287,6 +287,8 @@ static void TParser__prescan_type_names(tmodc__parser__parser_common__TParser* p
                 (tmodc__parser__parser_common__TParser__match(&(*p), tmodc__lexer__Lexer__TOK_KEYWORD_STATIC));
             }
             (tmodc__parser__parser_common__TParser__match(&(*p), tmodc__lexer__Lexer__TOK_KEYWORD_RECURSIVE));
+            (tmodc__parser__parser_common__TParser__match(&(*p), tmodc__lexer__Lexer__TOK_KEYWORD_INFIX));
+            (tmodc__parser__parser_common__TParser__match(&(*p), tmodc__lexer__Lexer__TOK_KEYWORD_RECURSIVE));
             if (tmodc__parser__parser_common__TParser__check(&(*p), tmodc__lexer__Lexer__TOK_KEYWORD_EXTERN))
             {
                 tmodc__parser__parser_common__TParser__advance(&(*p));
@@ -360,7 +362,7 @@ static tmodc__node__pNode TParser__parse_doc_comment(tmodc__parser__parser_commo
     {
                 return nil;
     }
-    n = tmodc__node__node_create(((*p)).arena, tmodc__node__NODE_DOC_COMMENT, ((*p)).current);
+    n = tmodc__node__node_create(((*p)).arena, 1, ((*p)).current);
     (((*n)).doc_comment).text = (((*p)).current).start;
     (((*n)).doc_comment).text_len = (((*p)).current).length;
     tmodc__parser__parser_common__TParser__advance(&(*p));
@@ -478,7 +480,7 @@ static tmodc__node__pNode TParser__parse_define(tmodc__parser__parser_common__TP
     {
         memcpy(dest, (span).start, (span).length);
     }
-    n = tmodc__node__node_create(((*p)).arena, tmodc__node__NODE_DEFINE, def_tok);
+    n = tmodc__node__node_create(((*p)).arena, 3, def_tok);
     (((*n)).define_stmt).name = (ident_tok).start;
     (((*n)).define_stmt).name_len = (ident_tok).length;
     (((*n)).define_stmt).text = buf;
@@ -491,7 +493,7 @@ static tmodc__node__pNode TParser__parse_define(tmodc__parser__parser_common__TP
 static tmodc__node__pNode TParser__parse_preprocessor(tmodc__parser__parser_common__TParser* p)
 {
     tmodc__node__pNode n = nil;
-    n = tmodc__node__node_create(((*p)).arena, tmodc__node__NODE_PREPROCESSOR, ((*p)).current);
+    n = tmodc__node__node_create(((*p)).arena, 2, ((*p)).current);
     (((*n)).preprocessor).text = (((*p)).current).start;
     (((*n)).preprocessor).length = (((*p)).current).length;
     tmodc__parser__parser_common__TParser__advance(&(*p));
@@ -517,7 +519,7 @@ static tmodc__ttype__pTType TParser__parse_array_type_after_lbracket(tmodc__pars
         tmodc__parser__parser_common__TParser__error_at(&(*p), "TParser::parse_array_type_after_lbracket: expected const-expression array size", true);
     }
     tmodc__parser__parser_common__TParser__consume(&(*p), tmodc__lexer__Lexer__TOK_RBRACKET, "TParser::parse_array_type_after_lbracket: expected ']' after array size");
-    if (((*bound_)).kind == tmodc__node__NODE_LITERAL && (((*bound_)).token).kind == tmodc__lexer__Lexer__TOK_NUMBER)
+    if (((*bound_)).kind == 51 && (((*bound_)).token).kind == tmodc__lexer__Lexer__TOK_NUMBER)
     {
         fixed_size = (size_t)tmodc__utils__utils_parse_integer_literal((((*bound_)).token).start, (((*bound_)).token).length);
                 return tmodc__ttype__type_create_array(((*p)).arena, element, fixed_size);
@@ -666,7 +668,7 @@ static tmodc__ttype__pTType TParser__parse_return_type_ex(tmodc__parser__parser_
         {
             arr = tmodc__ttype__type_create_slice(((*p)).arena, element);
         }
-        else if (((*bound_)).kind == tmodc__node__NODE_LITERAL && (((*bound_)).token).kind == tmodc__lexer__Lexer__TOK_NUMBER)
+        else if (((*bound_)).kind == 51 && (((*bound_)).token).kind == tmodc__lexer__Lexer__TOK_NUMBER)
         {
             arr = tmodc__ttype__type_create_array(((*p)).arena, element, (size_t)tmodc__utils__utils_parse_integer_literal((((*bound_)).token).start, (((*bound_)).token).length));
         }
@@ -793,6 +795,7 @@ static tmodc__node__pNode TParser__parse_decl(tmodc__parser__parser_common__TPar
     bool is_extern = false;
     bool is_static = false;
     bool is_recursive = false;
+    bool is_infix = false;
     if (tmodc__parser__parser_common__TParser__check(&(*p), tmodc__lexer__Lexer__TOK_DOC_COMMENT))
     {
                 return TParser__parse_doc_comment(&(*p));
@@ -824,7 +827,7 @@ static tmodc__node__pNode TParser__parse_decl(tmodc__parser__parser_common__TPar
         }
         if (tmodc__parser__parser_common__TParser__check(&(*p), tmodc__lexer__Lexer__TOK_KEYWORD_PROCEDURE) || tmodc__parser__parser_common__TParser__check(&(*p), tmodc__lexer__Lexer__TOK_KEYWORD_FUNCTION))
         {
-                        return tmodc__parser__declaration__parse_proc_or_func_decl(&(*p), ext_exported, false, true);
+                        return tmodc__parser__declaration__parse_proc_or_func_decl(&(*p), ext_exported, false, true, false);
         }
         tmodc__parser__parser_common__TParser__error_at(&(*p), "TParser::parse_decl: EXTERN requires TYPE, VAR, PROCEDURE or FUNCTION", true);
     }
@@ -838,6 +841,15 @@ static tmodc__node__pNode TParser__parse_decl(tmodc__parser__parser_common__TPar
         is_static = tmodc__parser__parser_common__TParser__match(&(*p), tmodc__lexer__Lexer__TOK_KEYWORD_STATIC);
     }
     is_recursive = tmodc__parser__parser_common__TParser__match(&(*p), tmodc__lexer__Lexer__TOK_KEYWORD_RECURSIVE);
+    is_infix = tmodc__parser__parser_common__TParser__match(&(*p), tmodc__lexer__Lexer__TOK_KEYWORD_INFIX);
+    if (!is_recursive)
+    {
+        is_recursive = tmodc__parser__parser_common__TParser__match(&(*p), tmodc__lexer__Lexer__TOK_KEYWORD_RECURSIVE);
+    }
+    if (is_infix && !tmodc__parser__parser_common__TParser__check(&(*p), tmodc__lexer__Lexer__TOK_KEYWORD_PROCEDURE) && !tmodc__parser__parser_common__TParser__check(&(*p), tmodc__lexer__Lexer__TOK_KEYWORD_FUNCTION))
+    {
+        tmodc__parser__parser_common__TParser__error_at(&(*p), "TParser::parse_decl: INFIX requires PROCEDURE or FUNCTION", true);
+    }
     if (tmodc__parser__parser_common__TParser__check(&(*p), tmodc__lexer__Lexer__TOK_KEYWORD_DEFINE))
     {
                 return TParser__parse_define(&(*p), exported);
@@ -864,7 +876,7 @@ static tmodc__node__pNode TParser__parse_decl(tmodc__parser__parser_common__TPar
     }
     if (tmodc__parser__parser_common__TParser__check(&(*p), tmodc__lexer__Lexer__TOK_KEYWORD_PROCEDURE) || tmodc__parser__parser_common__TParser__check(&(*p), tmodc__lexer__Lexer__TOK_KEYWORD_FUNCTION))
     {
-                return tmodc__parser__declaration__parse_proc_or_func_decl(&(*p), exported, is_recursive, is_extern);
+                return tmodc__parser__declaration__parse_proc_or_func_decl(&(*p), exported, is_recursive, is_extern, is_infix);
     }
     tmodc__parser__parser_common__TParser__error_at(&(*p), "TParser::parse_decl: unexpected token at top level (expected declaration)", true);
         return nil;
@@ -877,7 +889,7 @@ static tmodc__node__pNode TParser__parse_decl_sequence(tmodc__parser__parser_com
 
 static tmodc__node__pNode TParser__parse_program(tmodc__parser__parser_common__TParser* p)
 {
-    tmodc__node__pNode prog = tmodc__node__node_create(((*p)).arena, tmodc__node__NODE_PROGRAM, ((*p)).current);
+    tmodc__node__pNode prog = tmodc__node__node_create(((*p)).arena, 0, ((*p)).current);
     tmodc__node__pNode param_list = nil;
     char path_buf[512] = {0};
     size_t path_used = 0;
@@ -1068,8 +1080,8 @@ void tmodc__parser__parser_main__TParser__register_type_name(tmodc__parser__pars
                 return;
     }
     {
-        const size_t __for_end_l1080_c8 = (((*p)).type_name_count);
-        for (i = 1; i <= __for_end_l1080_c8; i++)
+        const size_t __for_end_l1094_c8 = (((*p)).type_name_count);
+        for (i = 1; i <= __for_end_l1094_c8; i++)
         {
             {
                 if ((((*p)).type_names[i - 1]).length == length && memcmp((((*p)).type_names[i - 1]).start, start, length) == 0)
@@ -1107,8 +1119,8 @@ bool tmodc__parser__parser_main__TParser__is_user_type_name(tmodc__parser__parse
                 return false;
     }
     {
-        const size_t __for_end_l1118_c8 = (((*p)).type_name_count);
-        for (i = 1; i <= __for_end_l1118_c8; i++)
+        const size_t __for_end_l1132_c8 = (((*p)).type_name_count);
+        for (i = 1; i <= __for_end_l1132_c8; i++)
         {
             {
                 if ((((*p)).type_names[i - 1]).length == length && memcmp((((*p)).type_names[i - 1]).start, start, length) == 0)
@@ -1186,12 +1198,12 @@ tmodc__node__pNode tmodc__parser__parser_main__TParser__parse_designator(tmodc__
                 {
                     tmodc__parser__parser_common__TParser__error_at(&(*p), "TParser::parse_designator: expected identifier after '.'", true);
                 }
-                tmodc__lexer__Lexer__TToken field_tok_l1203_c26 = ((*p)).current;
+                tmodc__lexer__Lexer__TToken field_tok_l1217_c26 = ((*p)).current;
                 tmodc__parser__parser_common__TParser__advance(&(*p));
-                fa = tmodc__node__node_create(((*p)).arena, tmodc__node__NODE_FIELD_ACCESS, field_tok_l1203_c26);
+                fa = tmodc__node__node_create(((*p)).arena, 23, field_tok_l1217_c26);
                 (((*fa)).field_access).record_ = d;
-                (((*fa)).field_access).field_name = (field_tok_l1203_c26).start;
-                (((*fa)).field_access).field_len = (field_tok_l1203_c26).length;
+                (((*fa)).field_access).field_name = (field_tok_l1217_c26).start;
+                (((*fa)).field_access).field_len = (field_tok_l1217_c26).length;
                 d = fa;
             }
             else if (tmodc__parser__parser_common__TParser__check(&(*p), tmodc__lexer__Lexer__TOK_LBRACKET))
@@ -1201,7 +1213,7 @@ tmodc__node__pNode tmodc__parser__parser_main__TParser__parse_designator(tmodc__
             else if (tmodc__parser__parser_common__TParser__check(&(*p), tmodc__lexer__Lexer__TOK_CARET))
             {
                 tmodc__node__pNode unary = nil;
-                unary = tmodc__node__node_create(((*p)).arena, tmodc__node__NODE_UNARY, ((*p)).current);
+                unary = tmodc__node__node_create(((*p)).arena, 49, ((*p)).current);
                 (((*unary)).unary).op = tmodc__lexer__Lexer__TOK_CARET;
                 (((*unary)).unary).operand = d;
                 d = unary;
@@ -1232,7 +1244,7 @@ tmodc__node__pNode tmodc__parser__parser_main__TParser__parse_block(tmodc__parse
     tmodc__node__pNode block = nil;
     tmodc__node__pNode saw_early_exit = nil;
     tmodc__parser__parser_common__TParser__consume(&(*p), tmodc__lexer__Lexer__TOK_KEYWORD_BEGIN, "TParser::parse_block: expected BEGIN");
-    block = tmodc__node__node_create(((*p)).arena, tmodc__node__NODE_BLOCK, begin_token);
+    block = tmodc__node__node_create(((*p)).arena, 26, begin_token);
     (((*block)).block).stmts = nil;
     (((*block)).block).count = 0;
     (((*block)).block).capacity = 0;
@@ -1309,7 +1321,7 @@ tmodc__node__pNode tmodc__parser__parser_main__TParser__parse_block(tmodc__parse
             tmodc__node__pNode stmt = tmodc__parser__parser_main__TParser__parse_stmt(&(*p));
             if (stmt != nil)
             {
-                if (((*stmt)).kind == tmodc__node__NODE_DEFER)
+                if (((*stmt)).kind == 44)
                 {
                     tmodc__arena__arena_append_ptr(((*p)).arena, (tmodc__arena__ppvoid)(&(((*block)).block).defers), &(((*block)).block).defer_count, &(((*block)).block).defer_capacity, stmt);
                 }
@@ -1318,7 +1330,7 @@ tmodc__node__pNode tmodc__parser__parser_main__TParser__parse_block(tmodc__parse
                     tmodc__parser__parser_common__TParser__error_at(&(*p), "WARNING: TParser::parse_block: unreachable statement after RETURN/BREAK/CONTINUE", false);
                 }
                 tmodc__arena__arena_append_ptr(((*p)).arena, (tmodc__arena__ppvoid)(&(((*block)).block).stmts), &(((*block)).block).count, &(((*block)).block).capacity, stmt);
-                if (saw_early_exit == nil && (((*stmt)).kind == tmodc__node__NODE_RETURN || ((*stmt)).kind == tmodc__node__NODE_BREAK || ((*stmt)).kind == tmodc__node__NODE_CONTINUE))
+                if (saw_early_exit == nil && (((*stmt)).kind == 36 || ((*stmt)).kind == 34 || ((*stmt)).kind == 35))
                 {
                     saw_early_exit = stmt;
                 }
@@ -1367,7 +1379,7 @@ tmodc__node__pNode tmodc__parser__parser_main__TParser__parse_statement_sequence
 {
     tmodc__node__pNode block = nil;
     tmodc__node__pNode saw_early_exit = nil;
-    block = tmodc__node__node_create(((*p)).arena, tmodc__node__NODE_BLOCK, ((*p)).current);
+    block = tmodc__node__node_create(((*p)).arena, 26, ((*p)).current);
     (((*block)).block).stmts = nil;
     (((*block)).block).count = 0;
     (((*block)).block).capacity = 0;
@@ -1426,7 +1438,7 @@ tmodc__node__pNode tmodc__parser__parser_main__TParser__parse_statement_sequence
             tmodc__node__pNode stmt = tmodc__parser__parser_main__TParser__parse_stmt(&(*p));
             if (stmt != nil)
             {
-                if (((*stmt)).kind == tmodc__node__NODE_DEFER)
+                if (((*stmt)).kind == 44)
                 {
                     tmodc__arena__arena_append_ptr(((*p)).arena, (tmodc__arena__ppvoid)(&(((*block)).block).defers), &(((*block)).block).defer_count, &(((*block)).block).defer_capacity, stmt);
                 }
@@ -1435,7 +1447,7 @@ tmodc__node__pNode tmodc__parser__parser_main__TParser__parse_statement_sequence
                     tmodc__parser__parser_common__TParser__error_at(&(*p), "TParser::parse_statement_sequence: unreachable statement after RETURN/BREAK/CONTINUE", false);
                 }
                 tmodc__arena__arena_append_ptr(((*p)).arena, (tmodc__arena__ppvoid)(&(((*block)).block).stmts), &(((*block)).block).count, &(((*block)).block).capacity, stmt);
-                if (saw_early_exit == nil && (((*stmt)).kind == tmodc__node__NODE_RETURN || ((*stmt)).kind == tmodc__node__NODE_BREAK || ((*stmt)).kind == tmodc__node__NODE_CONTINUE))
+                if (saw_early_exit == nil && (((*stmt)).kind == 36 || ((*stmt)).kind == 34 || ((*stmt)).kind == 35))
                 {
                     saw_early_exit = stmt;
                 }
@@ -1532,7 +1544,7 @@ tmodc__node__pNode tmodc__parser__parser_main__TParser__parse_stmt(tmodc__parser
             {
                 tmodc__parser__parser_common__TParser__error_at(&(*p), "TParser::parse_stmt: expected expression after assignment", true);
             }
-            assign = tmodc__node__node_create(((*p)).arena, tmodc__node__NODE_ASSIGN, ((*left)).token);
+            assign = tmodc__node__node_create(((*p)).arena, 38, ((*left)).token);
             (((*assign)).binary).left = left;
             (((*assign)).binary).right = right;
             (((*assign)).binary).op = assign_tok;
@@ -1547,7 +1559,7 @@ tmodc__node__pNode tmodc__parser__parser_main__TParser__parse_stmt(tmodc__parser
             {
                 if (tmodc__parser__parser_common__TParser__check(&(*p), tmodc__lexer__Lexer__TOK_LPAREN))
                 {
-                    if (((*left)).kind == tmodc__node__NODE_FIELD_ACCESS)
+                    if (((*left)).kind == 23)
                     {
                         tmodc__node__pNode fa = left;
                         tmodc__node__pNode call = tmodc__parser__expression__parse_call(&(*p), ((*left)).token);
@@ -1555,11 +1567,11 @@ tmodc__node__pNode tmodc__parser__parser_main__TParser__parse_stmt(tmodc__parser
                         (((*call)).call).callee_expr = fa;
                         left = call;
                     }
-                    else if (((*left)).kind == tmodc__node__NODE_IDENT)
+                    else if (((*left)).kind == 52)
                     {
                         left = tmodc__parser__expression__parse_call(&(*p), ((*left)).token);
                     }
-                    else if (((*left)).kind == tmodc__node__NODE_CALL)
+                    else if (((*left)).kind == 53)
                     {
                         left = tmodc__parser__expression__parse_call(&(*p), ((*left)).token);
                     }
@@ -1582,7 +1594,7 @@ tmodc__node__pNode tmodc__parser__parser_main__TParser__parse_stmt(tmodc__parser
                     }
                     field_tok = ((*p)).current;
                     tmodc__parser__parser_common__TParser__advance(&(*p));
-                    field_node = tmodc__node__node_create(((*p)).arena, tmodc__node__NODE_FIELD_ACCESS, field_tok);
+                    field_node = tmodc__node__node_create(((*p)).arena, 23, field_tok);
                     (((*field_node)).field_access).record_ = left;
                     (((*field_node)).field_access).field_name = (field_tok).start;
                     (((*field_node)).field_access).field_len = (field_tok).length;
@@ -1591,7 +1603,7 @@ tmodc__node__pNode tmodc__parser__parser_main__TParser__parse_stmt(tmodc__parser
                 }
                 else if (tmodc__parser__parser_common__TParser__match(&(*p), tmodc__lexer__Lexer__TOK_CARET))
                 {
-                    tmodc__node__pNode unary = tmodc__node__node_create(((*p)).arena, tmodc__node__NODE_UNARY, ((*p)).current);
+                    tmodc__node__pNode unary = tmodc__node__node_create(((*p)).arena, 49, ((*p)).current);
                     (((*unary)).unary).op = tmodc__lexer__Lexer__TOK_CARET;
                     (((*unary)).unary).operand = left;
                     left = unary;
@@ -1603,7 +1615,7 @@ tmodc__node__pNode tmodc__parser__parser_main__TParser__parse_stmt(tmodc__parser
                 }
             }
         }
-        stmt = tmodc__node__node_create(((*p)).arena, tmodc__node__NODE_EXPR_STMT, ((*left)).token);
+        stmt = tmodc__node__node_create(((*p)).arena, 37, ((*left)).token);
         (((*stmt)).expr_stmt).expr = left;
         if (!tmodc__parser__parser_common__TParser__matchEOS(&(*p)))
         {
@@ -1649,7 +1661,7 @@ tmodc__node__pNode tmodc__parser__parser_main__TParser__parse_builtin_stmt(tmodc
         {
             tmodc__parser__parser_common__TParser__error_at(&(*p), "TParser::parse_builtin_stmt: expected end-of-statement after ASSERT", true);
         }
-        n = tmodc__node__node_create(((*p)).arena, tmodc__node__NODE_ASSERT, tok);
+        n = tmodc__node__node_create(((*p)).arena, 39, tok);
         (((*n)).assert_stmt).condition = cond;
         (((*n)).assert_stmt).const_expr = const_expr;
                 return n;

@@ -796,7 +796,7 @@ static int check_mt_file(tmodc__codegen__codegen__InitialContext* context, pchar
 
 static bool mt_literal_integer(tmodc__node__pNode n, integer* out_val)
 {
-    if (n == nil || ((*n)).kind != tmodc__node__NODE_LITERAL || (((*n)).token).kind != tmodc__lexer__Lexer__TOK_NUMBER)
+    if (n == nil || ((*n)).kind != 51 || (((*n)).token).kind != 2)
     {
                 return false;
     }
@@ -808,7 +808,7 @@ static void mt_stamp_local_consts(tmodc__arena__Arena* arena, tmodc__node__pNode
 {
     size_t i = 0;
     size_t j = 0;
-    if (root == nil || ((*root)).kind != tmodc__node__NODE_PROGRAM)
+    if (root == nil || ((*root)).kind != 0)
     {
                 return;
     }
@@ -818,7 +818,7 @@ static void mt_stamp_local_consts(tmodc__arena__Arena* arena, tmodc__node__pNode
         {
             {
                 tmodc__node__pNode d = (((*root)).program_decl).decls[i - 1];
-                if (d != nil && ((*d)).kind == tmodc__node__NODE_CONST_DECL)
+                if (d != nil && ((*d)).kind == 7)
                 {
                     {
                         const size_t __for_end_l799_c16 = ((((*d)).const_decl).count);
@@ -830,7 +830,7 @@ static void mt_stamp_local_consts(tmodc__arena__Arena* arena, tmodc__node__pNode
                                 tmodc__node__pTSymbol sym = nil;
                                 if (item != nil && mt_literal_integer((((*item)).var_item).initializer, &val))
                                 {
-                                    sym = tmodc__node__symbol_create(arena, tmodc__node__SYM_KIND_CONST, (((*item)).var_item).name, (((*item)).var_item).name_len, item);
+                                    sym = tmodc__node__symbol_create(arena, 2, (((*item)).var_item).name, (((*item)).var_item).name_len, item);
                                     ((*sym)).has_const_value = true;
                                     ((*sym)).const_value = val;
                                     ((*item)).resolved_sym = sym;

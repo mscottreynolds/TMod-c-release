@@ -53,7 +53,7 @@ static void codegen_header_emit_exported(const tmodc__node__TNode* n, tmodc__cod
     {
                 return;
     }
-    if ((((*n)).kind == tmodc__node__NODE_LET_DECL || ((*n)).kind == tmodc__node__NODE_VAR_DECL || ((*n)).kind == tmodc__node__NODE_CONST_DECL))
+    if ((((*n)).kind == 8 || ((*n)).kind == 6 || ((*n)).kind == 7))
     {
         if ((((*n)).var_decl).is_exported)
         {
@@ -70,7 +70,7 @@ static void codegen_header_emit_exported(const tmodc__node__TNode* n, tmodc__cod
                                                         /* INVARIANT (on loop exit) */
                             continue;
                         }
-                        if (((*n)).kind == tmodc__node__NODE_CONST_DECL && tmodc__codegen__codegen_common__codegen_const_is_value(item_l77_c13))
+                        if (((*n)).kind == 7 && tmodc__codegen__codegen_common__codegen_const_is_value(item_l77_c13))
                         {
                                                         /* INVARIANT (on loop exit) */
                             continue;
@@ -89,7 +89,7 @@ static void codegen_header_emit_exported(const tmodc__node__TNode* n, tmodc__cod
                         {
                             tmodc__dynbuf__dynbuf_append((ctx).out, "extern ");
                         }
-                        if (((*n)).kind == tmodc__node__NODE_CONST_DECL)
+                        if (((*n)).kind == 7)
                         {
                             tmodc__dynbuf__dynbuf_append((ctx).out, "const ");
                         }
@@ -113,7 +113,7 @@ static void codegen_header_emit_exported(const tmodc__node__TNode* n, tmodc__cod
             }
         }
     }
-    else if (((*n)).kind == tmodc__node__NODE_PROC_DECL || ((*n)).kind == tmodc__node__NODE_FUNC_DECL)
+    else if (((*n)).kind == 4 || ((*n)).kind == 5)
     {
         if ((((*n)).proc_decl).is_exported)
         {
@@ -123,7 +123,7 @@ static void codegen_header_emit_exported(const tmodc__node__TNode* n, tmodc__cod
             tmodc__dynbuf__dynbuf_append_char((ctx).out, '\n');
         }
     }
-    else if (((*n)).kind == tmodc__node__NODE_TYPE_DECL)
+    else if (((*n)).kind == 12)
     {
         if (tmodc__codegen__codegen_common__codegen_type_in_file(n, true))
         {
@@ -133,12 +133,12 @@ static void codegen_header_emit_exported(const tmodc__node__TNode* n, tmodc__cod
             tmodc__dynbuf__dynbuf_append_char((ctx).out, '\n');
         }
     }
-    else if (((*n)).kind == tmodc__node__NODE_DOC_COMMENT)
+    else if (((*n)).kind == 1)
     {
         tmodc__codegen__codegen_common__emit_doc_comment_as_c((ctx).out, n);
         tmodc__dynbuf__dynbuf_append_char((ctx).out, '\n');
     }
-    else if (((*n)).kind == tmodc__node__NODE_DEFINE)
+    else if (((*n)).kind == 3)
     {
         if ((((*n)).define_stmt).is_exported)
         {
@@ -183,7 +183,7 @@ static void codegen_header_emit_one(tmodc__node__pNode n, tmodc__codegen__codege
     {
                 return;
     }
-    if (((*n)).kind == tmodc__node__NODE_IMPORT)
+    if (((*n)).kind == 15)
     {
         tmodc__dynbuf__dynbuf_append((ctx).out, "/* === IMPORT === */\n");
         tmodc__codegen__codegen_common__codegen_common_import(n, ctx);
@@ -200,21 +200,21 @@ static void codegen_header_program(const tmodc__node__TNode* n, tmodc__codegen__
     const char* header_type = "UNKNOWN";
     const char* guard_base = nil;
     size_t guard_len = 0;
-    if (n == nil || ((*n)).kind != tmodc__node__NODE_PROGRAM)
+    if (n == nil || ((*n)).kind != 0)
     {
         fprintf(stderr, "ERROR: codegen_header_program: expected PROGRAM node\n");
                 return;
     }
     header_type = "UNKNOWN";
-    if ((((*n)).program_decl).unit_kind == tmodc__lexer__Lexer__TOK_KEYWORD_PROGRAM)
+    if ((((*n)).program_decl).unit_kind == 66)
     {
         header_type = "PROGRAM";
     }
-    else if ((((*n)).program_decl).unit_kind == tmodc__lexer__Lexer__TOK_KEYWORD_MODULE)
+    else if ((((*n)).program_decl).unit_kind == 67)
     {
         header_type = "MODULE";
     }
-    else if ((((*n)).program_decl).unit_kind == tmodc__lexer__Lexer__TOK_KEYWORD_HEADER)
+    else if ((((*n)).program_decl).unit_kind == 68)
     {
         header_type = "HEADER";
     }
@@ -277,7 +277,7 @@ static void codegen_header_program(const tmodc__node__TNode* n, tmodc__codegen__
                         continue;
                     }
                     codegen_header_emit_one(d_l265_c9, ctx);
-                    if (((*d_l265_c9)).kind == tmodc__node__NODE_TYPE_DECL && tmodc__codegen__codegen_common__codegen_type_in_file(d_l265_c9, true))
+                    if (((*d_l265_c9)).kind == 12 && tmodc__codegen__codegen_common__codegen_type_in_file(d_l265_c9, true))
                     {
                         tmodc__codegen__codegen_common__codegen_type_order_after_type(n, ctx, true, &order_flags[0], cap, i - 1);
                     }
@@ -290,7 +290,7 @@ static void codegen_header_program(const tmodc__node__TNode* n, tmodc__codegen__
         }
         tmodc__codegen__codegen_common__codegen_type_order_check(n, true, &order_flags[0], cap);
     }
-    if ((((*n)).program_decl).unit_kind != tmodc__lexer__Lexer__TOK_KEYWORD_HEADER)
+    if ((((*n)).program_decl).unit_kind != 68)
     {
         tmodc__codegen__codegen_common__codegen_common_module_prototype(n, ctx);
     }

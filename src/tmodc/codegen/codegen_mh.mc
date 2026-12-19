@@ -126,7 +126,7 @@ end mh_method_is_instance
 (*
  * Leave type-spec: [const] [^] Name [width] | opaque.
  * Prefer the surface name. Do not peel resolved_type here: that can turn
- * one identinto multi-word C ("long long").
+ * one ident into multi-word C ("long long").
  *)
 procedure mh_append_leaf_type_spec(out: ^DynBuf, ty: const ^TType)
 begin
@@ -565,6 +565,9 @@ begin
 	if n^.proc_decl.is_extern then
 		dynbuf_append(out, "extern ")
 	end
+	if n^.proc_decl.is_infix then
+		dynbuf_append(out, "infix ")
+	end
 	dynbuf_append(out, kind_word)
 	dynbuf_append_char(out, ' ')
 	if owner <> nil and owner_len > 0 then
@@ -701,7 +704,7 @@ end mh_emit_export_binding
 
 (**
  * Emit MODULE/PROGRAM unit entry (name matches unit; not an EXPORT decl in source).
- * Mirros codegen_common_module_prototype() in generated .h files.
+ * Mirrors codegen_common_module_prototype() in generated .h files.
  *)
 procedure mh_emit_unit_entry(out: ^DynBuf, n: const ^TNode)
 begin

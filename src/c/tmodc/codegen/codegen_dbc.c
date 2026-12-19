@@ -24,7 +24,7 @@ void tmodc__codegen__codegen_dbc(void);
 void tmodc__codegen__codegen_dbc__codegen_dbc_emit_requires(const tmodc__node__TNode* n, tmodc__codegen__codegen_common__CodegenContext ctx)
 {
     size_t i = 0;
-    if (n == nil || ((*n)).kind != tmodc__node__NODE_BLOCK || (((*n)).block).require_count == 0 || (ctx).dbc_off)
+    if (n == nil || ((*n)).kind != 26 || (((*n)).block).require_count == 0 || (ctx).dbc_off)
     {
                 return;
     }
@@ -54,7 +54,7 @@ void tmodc__codegen__codegen_dbc__codegen_dbc_emit_requires(const tmodc__node__T
 void tmodc__codegen__codegen_dbc__codegen_dbc_emit_ensures(const tmodc__node__TNode* n, tmodc__codegen__codegen_common__CodegenContext ctx)
 {
     size_t i = 0;
-    if (n == nil || ((*n)).kind != tmodc__node__NODE_BLOCK || (((*n)).block).ensure_count == 0 || (ctx).dbc_off)
+    if (n == nil || ((*n)).kind != 26 || (((*n)).block).ensure_count == 0 || (ctx).dbc_off)
     {
                 return;
     }
@@ -92,7 +92,7 @@ void tmodc__codegen__codegen_dbc__codegen_dbc_emit_ensures_to_func(tmodc__codege
     while ((current).parent_ctx != nil)
     {
         {
-            if ((current).parent_node != nil && ((*(current).parent_node)).kind == tmodc__node__NODE_BLOCK)
+            if ((current).parent_node != nil && ((*(current).parent_node)).kind == 26)
             {
                 if ((((*(current).parent_node)).block).ensure_count > 0)
                 {
@@ -123,22 +123,22 @@ void tmodc__codegen__codegen_dbc__codegen_dbc_emit_invariants(const tmodc__node_
     {
                 return;
     }
-    if (((*n)).kind == tmodc__node__NODE_WHILE)
+    if (((*n)).kind == 31)
     {
         invs = (((*n)).while_stmt).invariants;
         count = (((*n)).while_stmt).invariant_count;
     }
-    else if (((*n)).kind == tmodc__node__NODE_FOR)
+    else if (((*n)).kind == 30)
     {
         invs = (((*n)).for_stmt).invariants;
         count = (((*n)).for_stmt).invariant_count;
     }
-    else if (((*n)).kind == tmodc__node__NODE_REPEAT_UNTIL)
+    else if (((*n)).kind == 32)
     {
         invs = (((*n)).repeat_until).invariants;
         count = (((*n)).repeat_until).invariant_count;
     }
-    else if (((*n)).kind == tmodc__node__NODE_LOOP)
+    else if (((*n)).kind == 33)
     {
         invs = (((*n)).loop_stmt).invariants;
         count = (((*n)).loop_stmt).invariant_count;
@@ -183,7 +183,7 @@ void tmodc__codegen__codegen_dbc__codegen_dbc_emit_invariants_to_loop(tmodc__cod
         {
             if ((current).parent_node != nil)
             {
-                if (((*(current).parent_node)).kind == tmodc__node__NODE_WHILE || ((*(current).parent_node)).kind == tmodc__node__NODE_FOR || ((*(current).parent_node)).kind == tmodc__node__NODE_REPEAT_UNTIL || ((*(current).parent_node)).kind == tmodc__node__NODE_LOOP)
+                if (((*(current).parent_node)).kind == 31 || ((*(current).parent_node)).kind == 30 || ((*(current).parent_node)).kind == 32 || ((*(current).parent_node)).kind == 33)
                 {
                     tmodc__codegen__codegen_common__emit_indent((ctx).out, (ctx).indent);
                     tmodc__dynbuf__dynbuf_append((ctx).out, "/* INVARIANT (on loop exit) */\n");

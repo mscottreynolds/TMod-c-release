@@ -89,12 +89,12 @@ static bool mh_first_formal_type_name(const tmodc__node__TNode* n, pcchar* out_n
                 return false;
     }
     pl = (((*n)).proc_decl).params;
-    if (pl == nil || ((*pl)).kind != tmodc__node__NODE_PARAM_LIST || (((*pl)).param_list).count == 0)
+    if (pl == nil || ((*pl)).kind != 14 || (((*pl)).param_list).count == 0)
     {
                 return false;
     }
     self_param = (((*pl)).param_list).params[0];
-    if (self_param == nil || ((*self_param)).kind != tmodc__node__NODE_PARAM)
+    if (self_param == nil || ((*self_param)).kind != 13)
     {
                 return false;
     }
@@ -308,7 +308,7 @@ static void mh_append_type_spec(tmodc__dynbuf__DynBuf* out, const tmodc__ttype__
 
 static void mh_append_formal(tmodc__dynbuf__DynBuf* out, const tmodc__node__TNode* param)
 {
-    if (out == nil || param == nil || ((*param)).kind != tmodc__node__NODE_PARAM)
+    if (out == nil || param == nil || ((*param)).kind != 13)
     {
                 return;
     }
@@ -336,7 +336,7 @@ static void mh_append_signature(tmodc__dynbuf__DynBuf* out, const tmodc__node__T
     {
                 return;
     }
-    if (params_list != nil && ((*params_list)).kind == tmodc__node__NODE_PARAM_LIST)
+    if (params_list != nil && ((*params_list)).kind == 14)
     {
         count = (((*params_list)).param_list).count;
     }
@@ -360,7 +360,7 @@ static void mh_append_signature(tmodc__dynbuf__DynBuf* out, const tmodc__node__T
             }
         }
     }
-    if (params_list != nil && ((*params_list)).kind == tmodc__node__NODE_PARAM_LIST && (((*params_list)).param_list).has_ellipsis)
+    if (params_list != nil && ((*params_list)).kind == 14 && (((*params_list)).param_list).has_ellipsis)
     {
         if (count > 0)
         {
@@ -382,7 +382,7 @@ static void mh_append_type_signature(tmodc__dynbuf__DynBuf* out, const tmodc__no
     const tmodc__node__TNode* p = nil;
     size_t count = 0;
     const tmodc__node__TNode* pl = nil;
-    if (out == nil || mt == nil || ((*mt)).kind != tmodc__node__NODE_METHOD_TYPE)
+    if (out == nil || mt == nil || ((*mt)).kind != 19)
     {
                 return;
     }
@@ -395,7 +395,7 @@ static void mh_append_type_signature(tmodc__dynbuf__DynBuf* out, const tmodc__no
         tmodc__dynbuf__dynbuf_append(out, " procedure");
     }
     pl = (((*mt)).method_type).params;
-    if (pl != nil && ((*pl)).kind == tmodc__node__NODE_PARAM_LIST)
+    if (pl != nil && ((*pl)).kind == 14)
     {
         count = (((*pl)).param_list).count;
     }
@@ -415,7 +415,7 @@ static void mh_append_type_signature(tmodc__dynbuf__DynBuf* out, const tmodc__no
             }
         }
     }
-    if (pl != nil && ((*pl)).kind == tmodc__node__NODE_PARAM_LIST && (((*pl)).param_list).has_ellipsis)
+    if (pl != nil && ((*pl)).kind == 14 && (((*pl)).param_list).has_ellipsis)
     {
         if (count > 0)
         {
@@ -438,7 +438,7 @@ static void mh_append_unit_signature(tmodc__dynbuf__DynBuf* out, const tmodc__no
     size_t count = 0;
     const tmodc__ttype__TType* ret = nil;
     bool emit_result = false;
-    if (out == nil || n == nil || ((*n)).kind != tmodc__node__NODE_PROGRAM)
+    if (out == nil || n == nil || ((*n)).kind != 0)
     {
                 return;
     }
@@ -493,7 +493,7 @@ static void mh_append_field_items(tmodc__dynbuf__DynBuf* out, const tmodc__node_
     size_t i = 0;
     const tmodc__node__TNode* f = nil;
     size_t emitted = 0;
-    if (out == nil || st == nil || ((*st)).kind != tmodc__node__NODE_STRUCT_DECL)
+    if (out == nil || st == nil || ((*st)).kind != 17)
     {
                 return;
     }
@@ -503,7 +503,7 @@ static void mh_append_field_items(tmodc__dynbuf__DynBuf* out, const tmodc__node_
         {
             {
                 f = (((*st)).struct_decl).fields[i - 1];
-                if (f == nil || ((*f)).kind != tmodc__node__NODE_FIELD_DECL)
+                if (f == nil || ((*f)).kind != 18)
                 {
                                         /* INVARIANT (on loop exit) */
                     continue;
@@ -540,7 +540,7 @@ static void mh_append_field_items(tmodc__dynbuf__DynBuf* out, const tmodc__node_
 static void mh_append_field_list(tmodc__dynbuf__DynBuf* out, const tmodc__node__TNode* st)
 {
     const tmodc__ttype__TType* ext = nil;
-    if (out == nil || st == nil || ((*st)).kind != tmodc__node__NODE_STRUCT_DECL)
+    if (out == nil || st == nil || ((*st)).kind != 17)
     {
                 return;
     }
@@ -580,7 +580,7 @@ static void mh_emit_export_proc(tmodc__dynbuf__DynBuf* out, const tmodc__node__T
     const char* binding = nil;
     const char* owner = nil;
     size_t owner_len = 0;
-    if (((*n)).kind == tmodc__node__NODE_FUNC_DECL)
+    if (((*n)).kind == 5)
     {
         kind_word = "function";
     }
@@ -606,6 +606,10 @@ static void mh_emit_export_proc(tmodc__dynbuf__DynBuf* out, const tmodc__node__T
     {
         tmodc__dynbuf__dynbuf_append(out, "extern ");
     }
+    if ((((*n)).proc_decl).is_infix)
+    {
+        tmodc__dynbuf__dynbuf_append(out, "infix ");
+    }
     tmodc__dynbuf__dynbuf_append(out, kind_word);
     tmodc__dynbuf__dynbuf_append_char(out, ' ');
     if (owner != nil && owner_len > 0)
@@ -627,7 +631,7 @@ static void mh_emit_export_proc(tmodc__dynbuf__DynBuf* out, const tmodc__node__T
         tmodc__dynbuf__dynbuf_append_char(out, ' ');
         mh_append_ident(out, owner, owner_len);
     }
-    mh_append_signature(out, (((*n)).proc_decl).params, (((*n)).proc_decl).return_type, ((*n)).kind == tmodc__node__NODE_FUNC_DECL);
+    mh_append_signature(out, (((*n)).proc_decl).params, (((*n)).proc_decl).return_type, ((*n)).kind == 5);
     tmodc__dynbuf__dynbuf_append_char(out, '\n');
 }
 
@@ -635,17 +639,17 @@ static void mh_emit_export_enum_members(tmodc__dynbuf__DynBuf* out, const tmodc_
 {
     size_t i = 0;
     tmodc__node__pNode item = nil;
-    if (en == nil || ((*en)).kind != tmodc__node__NODE_ENUM_TYPE)
+    if (en == nil || ((*en)).kind != 24)
     {
                 return;
     }
     {
-        const size_t __for_end_l601_c5 = ((((*en)).enum_type).count);
-        for (i = 1; i <= __for_end_l601_c5; i++)
+        const size_t __for_end_l604_c5 = ((((*en)).enum_type).count);
+        for (i = 1; i <= __for_end_l604_c5; i++)
         {
             {
                 item = (((*en)).enum_type).elements[i - 1];
-                if (item == nil || ((*item)).kind != tmodc__node__NODE_ENUM_ITEM)
+                if (item == nil || ((*item)).kind != 25)
                 {
                                         /* INVARIANT (on loop exit) */
                     continue;
@@ -717,8 +721,8 @@ static void mh_emit_export_binding(tmodc__dynbuf__DynBuf* out, const tmodc__node
         complete_word = "incomplete";
     }
     {
-        const size_t __for_end_l675_c5 = ((((*n)).var_decl).count);
-        for (i = 1; i <= __for_end_l675_c5; i++)
+        const size_t __for_end_l678_c5 = ((((*n)).var_decl).count);
+        for (i = 1; i <= __for_end_l678_c5; i++)
         {
             {
                 tmodc__node__pNode item = (((*n)).var_decl).items[i - 1];
@@ -728,14 +732,14 @@ static void mh_emit_export_binding(tmodc__dynbuf__DynBuf* out, const tmodc__node
                 mh_append_ident(out, (((*item)).var_item).name, (((*item)).var_item).name_len);
                 tmodc__dynbuf__dynbuf_append_char(out, ' ');
                 tmodc__dynbuf__dynbuf_append(out, complete_word);
-                if (((*n)).kind == tmodc__node__NODE_CONST_DECL && tmodc__codegen__codegen_common__codegen_const_is_value(item))
+                if (((*n)).kind == 7 && tmodc__codegen__codegen_common__codegen_const_is_value(item))
                 {
                     char num[32] = {0};
                     tmodc__dynbuf__dynbuf_append_char(out, ' ');
                     snprintf(num, ((integer)sizeof(num)), "%d", (int)((*((*item)).resolved_sym)).const_value);
                     tmodc__dynbuf__dynbuf_append(out, num);
                 }
-                else if (((*n)).kind == tmodc__node__NODE_CONST_DECL || ((*n)).kind == tmodc__node__NODE_LET_DECL)
+                else if (((*n)).kind == 7 || ((*n)).kind == 8)
                 {
                     const tmodc__ttype__TType* view = mh_set_view((((*item)).var_item).item_type);
                     if (view != nil)
@@ -752,7 +756,7 @@ static void mh_emit_export_binding(tmodc__dynbuf__DynBuf* out, const tmodc__node
 
 /**
  * Emit MODULE/PROGRAM unit entry (name matches unit; not an EXPORT decl in source).
- * Mirros codegen_common_module_prototype() in generated .h files.
+ * Mirrors codegen_common_module_prototype() in generated .h files.
  */
 static void mh_emit_unit_entry(tmodc__dynbuf__DynBuf* out, const tmodc__node__TNode* n)
 {
@@ -776,42 +780,42 @@ static void mh_emit_exported_decl(tmodc__dynbuf__DynBuf* out, const tmodc__node_
     {
                 return;
     }
-    if (((*d)).kind == tmodc__node__NODE_PROC_DECL || ((*d)).kind == tmodc__node__NODE_FUNC_DECL)
+    if (((*d)).kind == 4 || ((*d)).kind == 5)
     {
         if ((((*d)).proc_decl).is_exported)
         {
             mh_emit_export_proc(out, d);
         }
     }
-    else if (((*d)).kind == tmodc__node__NODE_TYPE_DECL)
+    else if (((*d)).kind == 12)
     {
         if ((((*d)).type_decl).is_exported)
         {
             mh_emit_export_type(out, d);
         }
     }
-    else if (((*d)).kind == tmodc__node__NODE_VAR_DECL)
+    else if (((*d)).kind == 6)
     {
         if ((((*d)).var_decl).is_exported)
         {
             mh_emit_export_binding(out, d, "var");
         }
     }
-    else if (((*d)).kind == tmodc__node__NODE_CONST_DECL)
+    else if (((*d)).kind == 7)
     {
         if ((((*d)).const_decl).is_exported)
         {
             mh_emit_export_binding(out, d, "const");
         }
     }
-    else if (((*d)).kind == tmodc__node__NODE_LET_DECL)
+    else if (((*d)).kind == 8)
     {
         if ((((*d)).let_decl).is_exported)
         {
             mh_emit_export_binding(out, d, "const");
         }
     }
-    else if (((*d)).kind == tmodc__node__NODE_DEFINE)
+    else if (((*d)).kind == 3)
     {
         if ((((*d)).define_stmt).is_exported)
         {
@@ -825,52 +829,52 @@ static void mh_emit_exported_decl(tmodc__dynbuf__DynBuf* out, const tmodc__node_
 bool tmodc__codegen__codegen_mh__codegen_mh_has_exports(const tmodc__node__TNode* root)
 {
     size_t i = 0;
-    if (root == nil || ((*root)).kind != tmodc__node__NODE_PROGRAM)
+    if (root == nil || ((*root)).kind != 0)
     {
                 return false;
     }
     {
-        const size_t __for_end_l767_c5 = ((((*root)).program_decl).count);
-        for (i = 1; i <= __for_end_l767_c5; i++)
+        const size_t __for_end_l770_c5 = ((((*root)).program_decl).count);
+        for (i = 1; i <= __for_end_l770_c5; i++)
         {
             {
                 tmodc__node__pNode d = (((*root)).program_decl).decls[i - 1];
-                if (((*d)).kind == tmodc__node__NODE_PROC_DECL || ((*d)).kind == tmodc__node__NODE_FUNC_DECL)
+                if (((*d)).kind == 4 || ((*d)).kind == 5)
                 {
                     if ((((*d)).proc_decl).is_exported)
                     {
                                                 return true;
                     }
                 }
-                else if (((*d)).kind == tmodc__node__NODE_TYPE_DECL)
+                else if (((*d)).kind == 12)
                 {
                     if ((((*d)).type_decl).is_exported)
                     {
                                                 return true;
                     }
                 }
-                else if (((*d)).kind == tmodc__node__NODE_VAR_DECL)
+                else if (((*d)).kind == 6)
                 {
                     if ((((*d)).var_decl).is_exported)
                     {
                                                 return true;
                     }
                 }
-                else if (((*d)).kind == tmodc__node__NODE_CONST_DECL)
+                else if (((*d)).kind == 7)
                 {
                     if ((((*d)).const_decl).is_exported)
                     {
                                                 return true;
                     }
                 }
-                else if (((*d)).kind == tmodc__node__NODE_LET_DECL)
+                else if (((*d)).kind == 8)
                 {
                     if ((((*d)).let_decl).is_exported)
                     {
                                                 return true;
                     }
                 }
-                else if (((*d)).kind == tmodc__node__NODE_DEFINE)
+                else if (((*d)).kind == 3)
                 {
                     if ((((*d)).define_stmt).is_exported)
                     {
@@ -893,7 +897,7 @@ void tmodc__codegen__codegen_mh(tmodc__codegen__codegen_common__CodegenContext c
     tmodc__dynbuf__DynBuf* out = (ctx).out;
     char line_buf[256] = {0};
     size_t i = 0;
-    if (n == nil || out == nil || ((*n)).kind != tmodc__node__NODE_PROGRAM)
+    if (n == nil || out == nil || ((*n)).kind != 0)
     {
         fprintf(stderr, "FATAL ERROR: codegen_mh: expected PROGRAM node\n");
         exit(1);
@@ -906,15 +910,15 @@ void tmodc__codegen__codegen_mh(tmodc__codegen__codegen_common__CodegenContext c
     tmodc__dynbuf__dynbuf_append_char(out, '\n');
     mh_emit_line(out, "@format 1");
     {
-        const size_t __for_end_l822_c5 = ((((*n)).program_decl).count);
-        for (i = 1; i <= __for_end_l822_c5; i++)
+        const size_t __for_end_l825_c5 = ((((*n)).program_decl).count);
+        for (i = 1; i <= __for_end_l825_c5; i++)
         {
             {
                 mh_emit_exported_decl(out, (((*n)).program_decl).decls[i - 1]);
             }
         }
     }
-    if ((((*n)).program_decl).unit_kind != tmodc__lexer__Lexer__TOK_KEYWORD_HEADER)
+    if ((((*n)).program_decl).unit_kind != 68)
     {
         mh_emit_unit_entry(out, n);
     }

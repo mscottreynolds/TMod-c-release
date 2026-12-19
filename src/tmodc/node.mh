@@ -3,61 +3,61 @@
 @module node
 @format 1
 export enum NodeKind complete
-export const NODE_PROGRAM complete
-export const NODE_DOC_COMMENT complete
-export const NODE_PREPROCESSOR complete
-export const NODE_DEFINE complete
-export const NODE_PROC_DECL complete
-export const NODE_FUNC_DECL complete
-export const NODE_VAR_DECL complete
-export const NODE_CONST_DECL complete
-export const NODE_LET_DECL complete
-export const NODE_VAR_ITEM complete
-export const NODE_CONST_ITEM complete
-export const NODE_LET_ITEM complete
-export const NODE_TYPE_DECL complete
-export const NODE_PARAM complete
-export const NODE_PARAM_LIST complete
-export const NODE_IMPORT complete
-export const NODE_IMPORT_ITEM complete
-export const NODE_STRUCT_DECL complete
-export const NODE_FIELD_DECL complete
-export const NODE_METHOD_TYPE complete
-export const NODE_ARRAY_TYPE complete
-export const NODE_ARRAY_LITERAL complete
-export const NODE_ARRAY_INDEX complete
-export const NODE_FIELD_ACCESS complete
-export const NODE_ENUM_TYPE complete
-export const NODE_ENUM_ITEM complete
-export const NODE_BLOCK complete
-export const NODE_IF complete
-export const NODE_ELSIF complete
-export const NODE_ELSE complete
-export const NODE_FOR complete
-export const NODE_WHILE complete
-export const NODE_REPEAT_UNTIL complete
-export const NODE_LOOP complete
-export const NODE_BREAK complete
-export const NODE_CONTINUE complete
-export const NODE_RETURN complete
-export const NODE_EXPR_STMT complete
-export const NODE_ASSIGN complete
-export const NODE_ASSERT complete
-export const NODE_SIZEOF complete
-export const NODE_COUNTOF complete
-export const NODE_INC complete
-export const NODE_DEC complete
-export const NODE_DEFER complete
-export const NODE_DEBUG complete
-export const NODE_SWITCH complete
-export const NODE_PAREN complete
-export const NODE_BINARY complete
-export const NODE_UNARY complete
-export const NODE_CAST complete
-export const NODE_LITERAL complete
-export const NODE_IDENT complete
-export const NODE_CALL complete
-export const NODE_TERNARY complete
+export const NODE_PROGRAM complete NodeKind 0
+export const NODE_DOC_COMMENT complete NodeKind 1
+export const NODE_PREPROCESSOR complete NodeKind 2
+export const NODE_DEFINE complete NodeKind 3
+export const NODE_PROC_DECL complete NodeKind 4
+export const NODE_FUNC_DECL complete NodeKind 5
+export const NODE_VAR_DECL complete NodeKind 6
+export const NODE_CONST_DECL complete NodeKind 7
+export const NODE_LET_DECL complete NodeKind 8
+export const NODE_VAR_ITEM complete NodeKind 9
+export const NODE_CONST_ITEM complete NodeKind 10
+export const NODE_LET_ITEM complete NodeKind 11
+export const NODE_TYPE_DECL complete NodeKind 12
+export const NODE_PARAM complete NodeKind 13
+export const NODE_PARAM_LIST complete NodeKind 14
+export const NODE_IMPORT complete NodeKind 15
+export const NODE_IMPORT_ITEM complete NodeKind 16
+export const NODE_STRUCT_DECL complete NodeKind 17
+export const NODE_FIELD_DECL complete NodeKind 18
+export const NODE_METHOD_TYPE complete NodeKind 19
+export const NODE_ARRAY_TYPE complete NodeKind 20
+export const NODE_ARRAY_LITERAL complete NodeKind 21
+export const NODE_ARRAY_INDEX complete NodeKind 22
+export const NODE_FIELD_ACCESS complete NodeKind 23
+export const NODE_ENUM_TYPE complete NodeKind 24
+export const NODE_ENUM_ITEM complete NodeKind 25
+export const NODE_BLOCK complete NodeKind 26
+export const NODE_IF complete NodeKind 27
+export const NODE_ELSIF complete NodeKind 28
+export const NODE_ELSE complete NodeKind 29
+export const NODE_FOR complete NodeKind 30
+export const NODE_WHILE complete NodeKind 31
+export const NODE_REPEAT_UNTIL complete NodeKind 32
+export const NODE_LOOP complete NodeKind 33
+export const NODE_BREAK complete NodeKind 34
+export const NODE_CONTINUE complete NodeKind 35
+export const NODE_RETURN complete NodeKind 36
+export const NODE_EXPR_STMT complete NodeKind 37
+export const NODE_ASSIGN complete NodeKind 38
+export const NODE_ASSERT complete NodeKind 39
+export const NODE_SIZEOF complete NodeKind 40
+export const NODE_COUNTOF complete NodeKind 41
+export const NODE_INC complete NodeKind 42
+export const NODE_DEC complete NodeKind 43
+export const NODE_DEFER complete NodeKind 44
+export const NODE_DEBUG complete NodeKind 45
+export const NODE_SWITCH complete NodeKind 46
+export const NODE_PAREN complete NodeKind 47
+export const NODE_BINARY complete NodeKind 48
+export const NODE_UNARY complete NodeKind 49
+export const NODE_CAST complete NodeKind 50
+export const NODE_LITERAL complete NodeKind 51
+export const NODE_IDENT complete NodeKind 52
+export const NODE_CALL complete NodeKind 53
+export const NODE_TERNARY complete NodeKind 54
 export type pNode complete ^TNode
 export type array_of_node complete ^pNode
 export type TSwitchCase complete struct (labels: ^pNode, label_count: size_t, label_capacity: size_t, body: ^TNode)
@@ -72,7 +72,7 @@ export type TImportItem complete struct (qualident: const ^char, qualident_len: 
 export type TStructDecl complete struct (name: const ^char, name_len: size_t, extends_type: ^TType, fields: ^pNode, field_count: size_t, field_capacity: size_t, is_exported: bool, is_packed: bool, is_union: bool)
 export type TFieldDecl complete struct (name: const ^char, name_len: size_t, field_type: ^TType, initializer: ^TNode, nested: ^TNode)
 export type TMethodType complete struct (params: ^TNode, return_type: ^TType, is_function: bool)
-export type TProcDecl complete struct (name: const ^char, name_len: size_t, method_owner: const ^char, method_owner_len: size_t, params: ^TNode, return_type: ^TType, body: ^TNode, is_exported: bool, is_recursive: bool, is_extern: bool, is_forward: bool, is_function: bool, receiver: ^TNode)
+export type TProcDecl complete struct (name: const ^char, name_len: size_t, method_owner: const ^char, method_owner_len: size_t, params: ^TNode, return_type: ^TType, body: ^TNode, is_exported: bool, is_recursive: bool, is_infix: bool, is_extern: bool, is_forward: bool, is_function: bool, receiver: ^TNode)
 export type TFuncDecl complete TProcDecl
 export type TVarDecl complete struct (items: ^pNode, count: size_t, capacity: size_t, is_exported: bool, is_extern: bool, is_static: bool)
 export type TConstDecl complete TVarDecl
@@ -102,7 +102,7 @@ export type TParen complete struct (expr: ^TNode)
 export type TCastExpr complete struct (expr: ^TNode, target_type: ^TType)
 export type TLiteral complete struct (value: const ^char, length: size_t)
 export type TIdent complete TLiteral
-export type TCall complete struct (name: const ^char, name_len: size_t, method_owner: const ^char, method_owner_len: size_t, receiver_expr: ^TNode, callee_expr: ^TNode, args: ^pNode, argc: size_t, arg_capacity: size_t, auto_deref: bool, base_depth: size_t, slice_arg: ^int, receiver_slice: int, slice_temp: int)
+export type TCall complete struct (name: const ^char, name_len: size_t, method_owner: const ^char, method_owner_len: size_t, receiver_expr: ^TNode, callee_expr: ^TNode, args: ^pNode, argc: size_t, arg_capacity: size_t, auto_deref: bool, base_depth: size_t, slice_arg: ^int, receiver_slice: int, slice_temp: int, is_infix: bool)
 export type TArrayIndex complete struct (array_: ^TNode, index: ^TNode, auto_deref: bool, range_end: ^TNode, range_elem: ^TType, range_id: int, base_slice: bool, slice_result: bool)
 export type TFieldAccess complete struct (record_: ^TNode, field_name: const ^char, field_len: size_t, base_depth: size_t, auto_deref: bool, is_slice_value: bool)
 export type TExprStmt complete struct (expr: ^TNode)
@@ -113,18 +113,18 @@ export type TSizeofTarget complete union (sizeof_type: ^TType, designator: ^TNod
 export type TSizeofExpr complete struct (is_type: bool, folded: bool, count: int, target: TSizeofTarget)
 export type TNode complete struct (kind: NodeKind, token: TToken, resolved_sym: ^TSymbol, upcast_depth: size_t, upcast_ptr: bool, union (program_decl: TProgramDecl, doc_comment: TDocComment, preprocessor: TPreprocessor, define_stmt: TDefineStmt, import_stmt: TImportStmt, import_item: TImportItem, struct_decl: TStructDecl, field_decl: TFieldDecl, method_type: TMethodType, proc_decl: TProcDecl, func_decl: TFuncDecl, var_decl: TVarDecl, const_decl: TConstDecl, let_decl: TLetDecl, var_item: TVarItem, const_item: TConstItem, let_item: TLetItem, type_decl: TTypeDecl, enum_type: TEnumType, enum_item: TEnumItem, array_type: TArrayType, array_literal: TArrayLiteral, param: TParam, param_list: TParamList, block: TBlock, if_stmt: TIfStmt, while_stmt: TWhileStmt, for_stmt: TForStmt, repeat_until: TRepeatUntil, loop_stmt: TLoopStmt, switch_stmt: TSwitchStmt, ret: TReturnStmt, binary: TBinary, ternary: TTernary, unary: TUnary, paren: TParen, cast_expr: TCastExpr, literal: TLiteral, ident: TIdent, call: TCall, array_index: TArrayIndex, field_access: TFieldAccess, expr_stmt: TExprStmt, assert_stmt: TAssertStmt, defer_stmt: TDeferStmt, debug_stmt: TDebugStmt, sizeof_expr: TSizeofExpr))
 export enum SymbolKind complete
-export const SYM_KIND_UNKNOWN complete
-export const SYM_KIND_TYPE complete
-export const SYM_KIND_CONST complete
-export const SYM_KIND_LET complete
-export const SYM_KIND_VAR complete
-export const SYM_KIND_PARAM complete
-export const SYM_KIND_RECEIVER complete
-export const SYM_KIND_PROC complete
-export const SYM_KIND_FUNC complete
-export const SYM_KIND_STRUCT complete
-export const SYM_KIND_FIELD complete
-export const SYM_KIND_IMPORT complete
+export const SYM_KIND_UNKNOWN complete SymbolKind 0
+export const SYM_KIND_TYPE complete SymbolKind 1
+export const SYM_KIND_CONST complete SymbolKind 2
+export const SYM_KIND_LET complete SymbolKind 3
+export const SYM_KIND_VAR complete SymbolKind 4
+export const SYM_KIND_PARAM complete SymbolKind 5
+export const SYM_KIND_RECEIVER complete SymbolKind 6
+export const SYM_KIND_PROC complete SymbolKind 7
+export const SYM_KIND_FUNC complete SymbolKind 8
+export const SYM_KIND_STRUCT complete SymbolKind 9
+export const SYM_KIND_FIELD complete SymbolKind 10
+export const SYM_KIND_IMPORT complete SymbolKind 11
 export type TSymbol complete struct (kind: SymbolKind, name: const ^char, name_len: size_t, symbol_type: ^TType, decl: pNode, is_exported: bool, has_const_value: bool, const_value: integer, is_method_instance: bool, c_name: const ^char, c_name_len: size_t, mh_name: const ^char, mh_name_len: size_t)
 export type pTSymbol complete ^TSymbol
 export type ppTSymbol complete ^pTSymbol

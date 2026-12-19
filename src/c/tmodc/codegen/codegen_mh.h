@@ -48,7 +48,7 @@ typedef float real;
 
 /**
  * Emit MODULE/PROGRAM unit entry (name matches unit; not an EXPORT decl in source).
- * Mirros codegen_common_module_prototype() in generated .h files.
+ * Mirrors codegen_common_module_prototype() in generated .h files.
  */
 
 /* === PROC/FUNC EXPORT === */

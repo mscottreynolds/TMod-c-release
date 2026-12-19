@@ -2,6 +2,14 @@
 
 > **Rebrand (July 2026):** Public name **TMod-c**; legacy **Mod-c** during transition. Compiler binary target: **`tmodc`** ( **`modc`** alias retained).
 
+## Version 0.29.1.295
+- **`INFIX` methods.** The keyword is a prefix on `PROCEDURE` or `FUNCTION`, in either order with `RECURSIVE`, each once. The declaration is an instance method with one formal after the receiver. A free procedure, a static method, a `^Owner` receiver, no extra formal, two extra formals, and `...` are errors. `FORWARD` and `EXTERN` are checked with the other tagged declarations. `const` or `var` on a receiver whose written type is the owner stays legal. `infix var` is `TParser::parse_decl: INFIX requires PROCEDURE or FUNCTION`.
+- `p add q` is the call `p.add(q)`. The completing declaration must carry `INFIX`. The diagnostic is `semantic_resolve_call: infix call requires INFIX`. `p.add(q)` does not need the tag. Both forms lower to the same C name. Every marked name shares one left-associative rung, below the shifts and above the comparisons, `IN`, `AND`, and `OR`.
+- The `.mh` line is `export infix function Point__add complete instance Point (Point, Point) : integer`. A line with no `infix` word still parses and is not an infix method. An imported use of that method as `p mix q` is the same call diagnostic.
+- **Tests:** `tests/test_infix.mc`, `tests/test_infix_import.mc`, `tests/fixtures/infixpt.mc` with `infixpt.mh` and `infixpt.h`, and `integer::nand` plus `Point::add` in `tests/test_integer.mc`. `tests/test3_infix.mc`, `tests/test3_infix_decl.mc`, `tests/test3_infix_free.mc`, `tests/test3_infix_ptr.mc`, `tests/test3_infix_args.mc`, `tests/test3_infix_forward.mc`, and `tests/test3_infix_import.mc` must fail.
+- The user reported `make clean-all all test-all selfhost bootstrap promote` runs clean on all compiler chains, and promoted **0.29.1.295**. Stem **0.29.1**. `Makefile` `VERSION` is **0.29.1**. Branch **`TMod-c_0.29`**. Build **295**.
+- Docs this round: `changelog.md`, `CURRENT.md`, `README.md`, `docs/language-report.md`, and `docs/syntax-ebnf.md`. `docs/project_bible.md` and the session archive wait.
+
 ## Version 0.29.1.293
 - **Imported enumerators.** An exported enumerator is `export const NODE_FOR complete NodeKind 0`. The enum line stays `export enum NodeKind complete`. `export const Red complete` and `export const Limit complete 16` still parse. A template line stays `complete` because the value is not known yet. The next `-M` of a defining unit writes `complete Name N` for its members.
 - `{ NODE_FOR }` in another unit is legal when that enum and that member are imported. `NODE_FOR IN s` uses the same member. A member of another enum is still an error.

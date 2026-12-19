@@ -281,7 +281,7 @@ end
 
 Quoted `FROM "stdio.h"` does **not** parse the C header. The item list is the programmer’s claim that C will provide those names after the include.
 
-**`.mh` export lines** (`modc-mh/1`, `@format 1`): one physical line per export. Signatures, field lists, method-type RHS, width tails (`integer 32`), and **alias RHS** (`export type integer complete integer 64`) are described in §3.2 of earlier revisions and in `CURRENT.md`. An array type-spec uses the same suffix as source (`Node[]`, `^Node[]`, `integer 32[4]`) or the keyword form (`^array[] of Node`, `array[] of integer[4]`) when a suffix would not round-trip (**0.27.1.217**). A set type-spec is `set of Name` (**0.29.1.292**). An exported set is `export type NodeKindSet complete set of Name`. A field or a formal written that way uses the same spelling. A named alias stays the name. An exported set const is `export const LOOP_KINDS complete set of Name`, with no mask integer. An exported enumerator is `export const NODE_FOR complete NodeKind 0` (**0.29.1.293**). A line with no owner still parses. A line with no array suffix still parses. An anonymous nested union inside that field list is `union (a: Arm, b: integer)` (**0.27.4.228**). The word `union` followed by `:` is a field name. An older compiler rejects a line that contains `union (`. Parent fields on `EXTENDS` require the parent type imported. Field call-through requires importing the method type as well as the struct. A pointer field peels only when the struct that declares it is imported (§5.3).
+**`.mh` export lines** (`modc-mh/1`, `@format 1`): one physical line per export. Signatures, field lists, method-type RHS, width tails (`integer 32`), and **alias RHS** (`export type integer complete integer 64`) are described in §3.2 of earlier revisions and in `CURRENT.md`. An array type-spec uses the same suffix as source (`Node[]`, `^Node[]`, `integer 32[4]`) or the keyword form (`^array[] of Node`, `array[] of integer[4]`) when a suffix would not round-trip (**0.27.1.217**). A set type-spec is `set of Name` (**0.29.1.292**). An exported set is `export type NodeKindSet complete set of Name`. A field or a formal written that way uses the same spelling. A named alias stays the name. An exported set const is `export const LOOP_KINDS complete set of Name`, with no mask integer. An exported enumerator is `export const NODE_FOR complete NodeKind 0` (**0.29.1.293**). A line with no owner still parses. An infix method is `export infix function Point__add complete instance Point (Point, Point) : integer` (**0.29.1.295**). A procedure or function line with no `infix` word still parses and is not an infix method. A line with no array suffix still parses. An anonymous nested union inside that field list is `union (a: Arm, b: integer)` (**0.27.4.228**). The word `union` followed by `:` is a field name. An older compiler rejects a line that contains `union (`. Parent fields on `EXTENDS` require the parent type imported. Field call-through requires importing the method type as well as the struct. A pointer field peels only when the struct that declares it is imported (§5.3).
 
 **Example** (generated `.mh` line, not source):
 
@@ -1062,7 +1062,9 @@ row[at].updateRow()     (* C: ERow__updateRow(&row[at]) *)
 
 ### 6.3 Operators
 
-Precedence is C-like: conditional `? :`, then `or`, `and`, equality (`==`, `!=` / `<>`), relational, shifts, additive, multiplicative (`*`, `/`, `DIV`, `MOD`, `%`), power `**` (right-associative), unary (`not`, `~`, `+`, `-`, `^`, `@`).
+Precedence is C-like: conditional `? :`, then `or`, `and`, equality (`==`, `!=` / `<>`), relational, infix method names, shifts, additive, multiplicative (`*`, `/`, `DIV`, `MOD`, `%`), power `**` (right-associative), unary (`not`, `~`, `+`, `-`, `^`, `@`).
+
+An infix method name sits between the shifts and the comparisons (**0.29.1.295**). `p add q` is the call `p.add(q)`. The name is an identifier, so `and`, `or`, `xor`, `div`, `mod`, and `in` are not this form. Every such name shares that one rung and associates left. `5 nand 3 == -2` is `(5 nand 3) == -2`. The declaration must be tagged `INFIX` (§8.3). A dotted call does not use this rung.
 
 `@e as T` is `(@e) as T` (**0.26.10.206**). The operand of `@` is a postfix. `as` stays tighter than `&` and the arithmetic operators: `exp & 1 as cardinal` is `exp & (1 as cardinal)`. Other prefixes still apply outside the cast: `-n as integer` is `-(n as integer)`, and `^p as T` is `^(p as T)`.
 
@@ -1380,6 +1382,8 @@ end
 
 Avoid “returns void” as a type. C `void *` is `^opaque` (§5.2), not a type named `void`.
 
+**`INFIX` (0.29.1.295):** a prefix on `PROCEDURE` or `FUNCTION`, in either order with `RECURSIVE`. The use `p name q` is §6.3 and §8.3. A declaration that is not an instance method with one formal after the receiver is an error.
+
 **`RECURSIVE` (direct calls 0.25.4, same-unit cycles 0.27.10.264):** required on the completing declaration of a procedure or function that calls itself directly. It is also required on every procedure or function in a cycle of named calls in the same unit. The direct check reports the self-call at the call. The cycle check reports the first procedure on the cycle that lacks the tag, and names the procedure it calls. A call through a function pointer or a callable field is not an edge. A call into another unit is not an edge. The module `begin` block is in that graph. The module entry has no `RECURSIVE` tag. A module that calls only its own entry is not reported.
 
 **Examples:**
@@ -1468,6 +1472,12 @@ Classification uses the **written type of the first formal** only. The formal’
 | **Static / factory** | No formals, or first type ≠ `Type` | **`Type::m(…)` only**, and `Type(…)` when the method is `Type::Type` (**0.26.12.212**) |
 
 **Calling the type name.** `Ident(...)`, when `Ident` is a declared type, is the call `Ident::Ident(...)` if that function is in scope. The type may be a struct, a union, an enum, an alias, a method type, or a named opaque (`type Handle = opaque`). The alias is its own name: `type Alias = Point` calls `Alias::Alias`, not `Point::Point`. Prelude names such as `integer` have no declaration of their own and stay non-callable. The keyword `opaque` is not a type name, so `opaque(...)` and `opaque::opaque` are not this form. `^opaque` has no name and owns no method. A free `function Ident()` cannot share the ordinary name with `type Ident`. The explicit call `Ident::Ident(...)` remains. Another unit lists the function in its import (`import Ident, Ident::Ident`). The lookup does not walk `EXTENDS`. C is still `Ident__Ident`. When `Ident::Ident` is an instance method, the peel above applies. A declared type with no `Ident::Ident` is an error.
+
+**`INFIX` (0.29.1.295).** The prefix marks an instance method that may be written between the receiver and one argument. `infix function Point::add(self: Point, other: Point): integer` makes `p add q` the same call as `p.add(q)`. Both lower to `Point__add`. The dotted call stays legal when the tag is absent. The infix spelling requires the tag on the completing declaration. `INFIX` and `RECURSIVE` may appear in either order, each once.
+
+The receiver's written type is the owner, as for any instance method. A `^Owner` receiver, a static method, and a free procedure are `semantic_check_infix_decl: INFIX requires an instance method`. The parameter list is the receiver plus one formal. No extra formal, two extra formals, and `...` are `semantic_check_infix_decl: INFIX requires one parameter after the receiver`. `const` or `var` on that receiver stays legal when the written type is the owner. The check runs on every tagged declaration, including `FORWARD` and `EXTERN`. `infix var` is a parse error.
+
+Another unit uses the method when the `.mh` line says `export infix function Point__add complete instance Point (Point, Point) : integer` and the import lists `Point::add`. `p add q` and `p.add(q)` are both legal. A line without `infix` still parses. `p mix q` on that method is `semantic_resolve_call: infix call requires INFIX`.
 
 Method-typed **fields** are Oberon procedure variables: `obj.field(args)` → `(obj.field)(args)` — **no** auto-receiver. If the same identifier is both an instance method and a method-typed field, `obj.name(...)` is a **compile-time error**; use `Type::name(obj, …)`.
 
@@ -1828,6 +1838,7 @@ Do not maintain a second full EBNF elsewhere.
 | 12 December 2026 | **§5 / §6.3 / §11 set algebra (0.29.1.291):** `IN` is membership. `+` is union, `*` is intersection, and `-` is difference. `|`, `&`, and the relational operators are errors on a set. `for k in s` stays a parse error. A sum of two braces takes the set from `:=` or `==`. |
 | 14 December 2026 | **§3.2 / §4.2 / §5 / §11 set export (0.29.1.292):** an exported set, field, formal, and const are `set of Name`. The const line has the type and no mask integer. An imported set does not walk the enum again. A non-empty constructor in an importing unit still needs the enum body. |
 | 14 December 2026 | **§3.2 / §5 / §11 imported enum (0.29.1.293):** an exported enumerator is `complete Name N`. `{ NODE_FOR }` in another unit is legal when that enum and that member are imported. `set of` an imported enum uses that body. A line with no owner and no integer adds no member. |
+| 18 December 2026 | **§3.2 / §6.3 / §8.1 / §8.3 `INFIX` (0.29.1.295):** `p add q` is `p.add(q)` when the completing declaration is an instance method tagged `INFIX`, with one formal after the receiver. The rung is below the shifts and above the comparisons. The `.mh` word is `infix`. A dotted call does not need the tag. |
 
 ---
 

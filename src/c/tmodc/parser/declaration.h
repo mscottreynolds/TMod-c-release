@@ -138,7 +138,7 @@ tmodc__node__pNode tmodc__parser__declaration__parse_param_list(tmodc__parser__p
 /**
  * Parse PROCEDURE or FUNCTION declaration.
  * Grammar:
- *      method-prototype = [ "RECURSIVE" ] ( "PROCEDURE" | "FUNCTION" )
+ *      method-prototype = [ "INFIX" ] [ "RECURSIVE" ] ( "PROCEDURE" | "FUNCTION" )
  *          qualified-method_name formal_parameters EOS ;
  *      qualified-method-name = type-identifier "::" identifier | identifier ;
  *
@@ -146,11 +146,11 @@ tmodc__node__pNode tmodc__parser__declaration__parse_param_list(tmodc__parser__p
  *  function Counter::get(self: Counter): integer
  *
  * Returns NODE_PROC_DECL or NODE_FUNC_DECL.
- * Exits on fatal error.
+ * Exit on fatal error.
  */
 
 /* === PROC/FUNC EXPORT === */
-tmodc__node__pNode tmodc__parser__declaration__parse_proc_or_func_decl(tmodc__parser__parser_common__pParser p, bool exported, bool is_recursive, bool is_extern);
+tmodc__node__pNode tmodc__parser__declaration__parse_proc_or_func_decl(tmodc__parser__parser_common__pParser p, bool exported, bool is_recursive, bool is_extern, bool is_infix);
 
 /**
  * Parse STRUCT type expression (RHS of TYPE declaration)

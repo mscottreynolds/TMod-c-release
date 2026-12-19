@@ -103,6 +103,51 @@ begin
 end parse_conditional
 
 
+(*
+ * Infix instance call: "p add q" is the call p.add(q).
+ * One argument besides the receiver. Left-associative.
+ * Looser than the shifts. Tighter than the comparisons, IN, AND, and OR.
+ *)
+function parse_infix_method(p: pParser): pNode
+begin
+	require p <> nil
+
+	var left: pNode = parse_shift(p)
+
+	while p^.current.kind == TOK_IDENT do
+		var method_tok: TToken = p^.current
+		var right: pNode = nil
+		var call: pNode = nil
+
+		advance(p)
+		right := parse_shift(p)
+		if right == nil then
+			error_at(p, "parse_infix_method: expected expression after method name", true)
+		end
+
+		call := node_create(p^.arena, NODE_CALL, method_tok)
+		call^.call.name := method_tok.start
+		call^.call.name_len := method_tok.length
+		call^.call.method_owner := nil
+		call^.call.method_owner_len := 0
+		call^.call.receiver_expr := left
+		call^.call.callee_expr := nil
+		call^.call.args := nil
+		call^.call.argc := 0
+		call^.call.is_infix := true
+		call^.call.arg_capacity := 0
+		arena_append_ptr(p^.arena,
+			(@call^.call.args) as ppvoid,
+			@call^.call.argc,
+			@call^.call.arg_capacity,
+			right)
+		left := call
+	end
+
+	return left
+end parse_infix_method
+
+
 (**
  * Parse logical OR
  *)
@@ -207,7 +252,8 @@ export function parse_relational(p: pParser): pNode
 begin
 	require p <> nil
 
-	var left: pNode = parse_shift(p)
+	// var left: pNode = parse_shift(p)
+	var left: pNode = parse_infix_method(p)
 
 	while true do
 		var op: TokenKind = p^.current.kind
@@ -219,7 +265,8 @@ begin
 
 			advance(p)
 
-			right := parse_shift(p)
+			// right := parse_shift(p)
+			right := parse_infix_method(p)
 			if right == nil then
 				error_at(p, "parse_relational: expected expression after relational operator", true)
 			end

@@ -120,6 +120,7 @@ typedef struct tmodc__mh__mh_reader__MhExport {
     size_t name_len;
     bool is_method;
     bool is_instance;
+    bool is_infix;
     char* method_owner;
     size_t method_owner_len;
     bool has_signature;

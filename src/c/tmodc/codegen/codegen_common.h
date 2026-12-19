@@ -311,7 +311,7 @@ void tmodc__codegen__codegen_common__emit_let_ident(tmodc__dynbuf__pDynBuf out, 
 
 /**
  * True when this TYPE is emitted in the header (for_header) or in the .c.
- * Matches thehistorical split: exported types go to the header, and a
+ * Matches the historical split: exported types go to the header, and a
  * non-exported portable rebind (integer / cardinal / real / string) does too.
  */
 

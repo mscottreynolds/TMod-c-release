@@ -36,7 +36,7 @@ typedef struct TKeywordTable {
     const char* keyword;
     tmodc__lexer__Lexer__TokenKind kind;
 } TKeywordTable;
-static TKeywordTable keyword_table[] = {{"AND", tmodc__lexer__Lexer__TOK_KEYWORD_AND}, {"ARRAY", tmodc__lexer__Lexer__TOK_KEYWORD_ARRAY}, {"AS", tmodc__lexer__Lexer__TOK_KEYWORD_AS}, {"ASSERT", tmodc__lexer__Lexer__TOK_KEYWORD_ASSERT}, {"BEGIN", tmodc__lexer__Lexer__TOK_KEYWORD_BEGIN}, {"BOUND", tmodc__lexer__Lexer__TOK_KEYWORD_BOUND}, {"BREAK", tmodc__lexer__Lexer__TOK_KEYWORD_BREAK}, {"BY", tmodc__lexer__Lexer__TOK_KEYWORD_BY}, {"CASE", tmodc__lexer__Lexer__TOK_KEYWORD_CASE}, {"CAST", tmodc__lexer__Lexer__TOK_KEYWORD_CAST}, {"CONST", tmodc__lexer__Lexer__TOK_KEYWORD_CONST}, {"CONTINUE", tmodc__lexer__Lexer__TOK_KEYWORD_CONTINUE}, {"COUNTOF", tmodc__lexer__Lexer__TOK_KEYWORD_COUNTOF}, {"DEBUG", tmodc__lexer__Lexer__TOK_KEYWORD_DEBUG}, {"DEC", tmodc__lexer__Lexer__TOK_KEYWORD_DEC}, {"DEFAULT", tmodc__lexer__Lexer__TOK_KEYWORD_DEFAULT}, {"DEFER", tmodc__lexer__Lexer__TOK_KEYWORD_DEFER}, {"DEFINE", tmodc__lexer__Lexer__TOK_KEYWORD_DEFINE}, {"DIV", tmodc__lexer__Lexer__TOK_KEYWORD_DIV}, {"DO", tmodc__lexer__Lexer__TOK_KEYWORD_DO}, {"DOWNTO", tmodc__lexer__Lexer__TOK_KEYWORD_DOWNTO}, {"ELSE", tmodc__lexer__Lexer__TOK_KEYWORD_ELSE}, {"ELSIF", tmodc__lexer__Lexer__TOK_KEYWORD_ELSIF}, {"END", tmodc__lexer__Lexer__TOK_KEYWORD_END}, {"ENSURE", tmodc__lexer__Lexer__TOK_KEYWORD_ENSURE}, {"ENUM", tmodc__lexer__Lexer__TOK_KEYWORD_ENUM}, {"EXPORT", tmodc__lexer__Lexer__TOK_KEYWORD_EXPORT}, {"EXTENDS", tmodc__lexer__Lexer__TOK_KEYWORD_EXTENDS}, {"EXTERN", tmodc__lexer__Lexer__TOK_KEYWORD_EXTERN}, {"FOR", tmodc__lexer__Lexer__TOK_KEYWORD_FOR}, {"FORWARD", tmodc__lexer__Lexer__TOK_KEYWORD_FORWARD}, {"FROM", tmodc__lexer__Lexer__TOK_KEYWORD_FROM}, {"FUNCTION", tmodc__lexer__Lexer__TOK_KEYWORD_FUNCTION}, {"HEADER", tmodc__lexer__Lexer__TOK_KEYWORD_HEADER}, {"IF", tmodc__lexer__Lexer__TOK_KEYWORD_IF}, {"IMPORT", tmodc__lexer__Lexer__TOK_KEYWORD_IMPORT}, {"IN", tmodc__lexer__Lexer__TOK_KEYWORD_IN}, {"INC", tmodc__lexer__Lexer__TOK_KEYWORD_INC}, {"INVARIANT", tmodc__lexer__Lexer__TOK_KEYWORD_INVARIANT}, {"LET", tmodc__lexer__Lexer__TOK_KEYWORD_LET}, {"LOOP", tmodc__lexer__Lexer__TOK_KEYWORD_LOOP}, {"MOD", tmodc__lexer__Lexer__TOK_KEYWORD_MOD}, {"MODULE", tmodc__lexer__Lexer__TOK_KEYWORD_MODULE}, {"NOT", tmodc__lexer__Lexer__TOK_KEYWORD_NOT}, {"OF", tmodc__lexer__Lexer__TOK_KEYWORD_OF}, {"OPAQUE", tmodc__lexer__Lexer__TOK_KEYWORD_OPAQUE}, {"OR", tmodc__lexer__Lexer__TOK_KEYWORD_OR}, {"PACKED", tmodc__lexer__Lexer__TOK_KEYWORD_PACKED}, {"POINTER", tmodc__lexer__Lexer__TOK_KEYWORD_POINTER}, {"PROCEDURE", tmodc__lexer__Lexer__TOK_KEYWORD_PROCEDURE}, {"PROGRAM", tmodc__lexer__Lexer__TOK_KEYWORD_PROGRAM}, {"RECURSIVE", tmodc__lexer__Lexer__TOK_KEYWORD_RECURSIVE}, {"REF", tmodc__lexer__Lexer__TOK_KEYWORD_REF}, {"REPEAT", tmodc__lexer__Lexer__TOK_KEYWORD_REPEAT}, {"REQUIRE", tmodc__lexer__Lexer__TOK_KEYWORD_REQUIRE}, {"RETURN", tmodc__lexer__Lexer__TOK_KEYWORD_RETURN}, {"SET", tmodc__lexer__Lexer__TOK_KEYWORD_SET}, {"SIZEOF", tmodc__lexer__Lexer__TOK_KEYWORD_SIZEOF}, {"STATIC", tmodc__lexer__Lexer__TOK_KEYWORD_STATIC}, {"STRUCT", tmodc__lexer__Lexer__TOK_KEYWORD_STRUCT}, {"SWITCH", tmodc__lexer__Lexer__TOK_KEYWORD_SWITCH}, {"THEN", tmodc__lexer__Lexer__TOK_KEYWORD_THEN}, {"TO", tmodc__lexer__Lexer__TOK_KEYWORD_TO}, {"TYPE", tmodc__lexer__Lexer__TOK_KEYWORD_TYPE}, {"UNION", tmodc__lexer__Lexer__TOK_KEYWORD_UNION}, {"UNTIL", tmodc__lexer__Lexer__TOK_KEYWORD_UNTIL}, {"VAR", tmodc__lexer__Lexer__TOK_KEYWORD_VAR}, {"WHILE", tmodc__lexer__Lexer__TOK_KEYWORD_WHILE}, {"XOR", tmodc__lexer__Lexer__TOK_KEYWORD_XOR}};
+static TKeywordTable keyword_table[] = {{"AND", tmodc__lexer__Lexer__TOK_KEYWORD_AND}, {"ARRAY", tmodc__lexer__Lexer__TOK_KEYWORD_ARRAY}, {"AS", tmodc__lexer__Lexer__TOK_KEYWORD_AS}, {"ASSERT", tmodc__lexer__Lexer__TOK_KEYWORD_ASSERT}, {"BEGIN", tmodc__lexer__Lexer__TOK_KEYWORD_BEGIN}, {"BOUND", tmodc__lexer__Lexer__TOK_KEYWORD_BOUND}, {"BREAK", tmodc__lexer__Lexer__TOK_KEYWORD_BREAK}, {"BY", tmodc__lexer__Lexer__TOK_KEYWORD_BY}, {"CASE", tmodc__lexer__Lexer__TOK_KEYWORD_CASE}, {"CAST", tmodc__lexer__Lexer__TOK_KEYWORD_CAST}, {"CONST", tmodc__lexer__Lexer__TOK_KEYWORD_CONST}, {"CONTINUE", tmodc__lexer__Lexer__TOK_KEYWORD_CONTINUE}, {"COUNTOF", tmodc__lexer__Lexer__TOK_KEYWORD_COUNTOF}, {"DEBUG", tmodc__lexer__Lexer__TOK_KEYWORD_DEBUG}, {"DEC", tmodc__lexer__Lexer__TOK_KEYWORD_DEC}, {"DEFAULT", tmodc__lexer__Lexer__TOK_KEYWORD_DEFAULT}, {"DEFER", tmodc__lexer__Lexer__TOK_KEYWORD_DEFER}, {"DEFINE", tmodc__lexer__Lexer__TOK_KEYWORD_DEFINE}, {"DIV", tmodc__lexer__Lexer__TOK_KEYWORD_DIV}, {"DO", tmodc__lexer__Lexer__TOK_KEYWORD_DO}, {"DOWNTO", tmodc__lexer__Lexer__TOK_KEYWORD_DOWNTO}, {"ELSE", tmodc__lexer__Lexer__TOK_KEYWORD_ELSE}, {"ELSIF", tmodc__lexer__Lexer__TOK_KEYWORD_ELSIF}, {"END", tmodc__lexer__Lexer__TOK_KEYWORD_END}, {"ENSURE", tmodc__lexer__Lexer__TOK_KEYWORD_ENSURE}, {"ENUM", tmodc__lexer__Lexer__TOK_KEYWORD_ENUM}, {"EXPORT", tmodc__lexer__Lexer__TOK_KEYWORD_EXPORT}, {"EXTENDS", tmodc__lexer__Lexer__TOK_KEYWORD_EXTENDS}, {"EXTERN", tmodc__lexer__Lexer__TOK_KEYWORD_EXTERN}, {"FOR", tmodc__lexer__Lexer__TOK_KEYWORD_FOR}, {"FORWARD", tmodc__lexer__Lexer__TOK_KEYWORD_FORWARD}, {"FROM", tmodc__lexer__Lexer__TOK_KEYWORD_FROM}, {"FUNCTION", tmodc__lexer__Lexer__TOK_KEYWORD_FUNCTION}, {"HEADER", tmodc__lexer__Lexer__TOK_KEYWORD_HEADER}, {"IF", tmodc__lexer__Lexer__TOK_KEYWORD_IF}, {"IMPORT", tmodc__lexer__Lexer__TOK_KEYWORD_IMPORT}, {"IN", tmodc__lexer__Lexer__TOK_KEYWORD_IN}, {"INC", tmodc__lexer__Lexer__TOK_KEYWORD_INC}, {"INFIX", tmodc__lexer__Lexer__TOK_KEYWORD_INFIX}, {"INVARIANT", tmodc__lexer__Lexer__TOK_KEYWORD_INVARIANT}, {"LET", tmodc__lexer__Lexer__TOK_KEYWORD_LET}, {"LOOP", tmodc__lexer__Lexer__TOK_KEYWORD_LOOP}, {"MOD", tmodc__lexer__Lexer__TOK_KEYWORD_MOD}, {"MODULE", tmodc__lexer__Lexer__TOK_KEYWORD_MODULE}, {"NOT", tmodc__lexer__Lexer__TOK_KEYWORD_NOT}, {"OF", tmodc__lexer__Lexer__TOK_KEYWORD_OF}, {"OPAQUE", tmodc__lexer__Lexer__TOK_KEYWORD_OPAQUE}, {"OR", tmodc__lexer__Lexer__TOK_KEYWORD_OR}, {"PACKED", tmodc__lexer__Lexer__TOK_KEYWORD_PACKED}, {"POINTER", tmodc__lexer__Lexer__TOK_KEYWORD_POINTER}, {"PROCEDURE", tmodc__lexer__Lexer__TOK_KEYWORD_PROCEDURE}, {"PROGRAM", tmodc__lexer__Lexer__TOK_KEYWORD_PROGRAM}, {"RECURSIVE", tmodc__lexer__Lexer__TOK_KEYWORD_RECURSIVE}, {"REF", tmodc__lexer__Lexer__TOK_KEYWORD_REF}, {"REPEAT", tmodc__lexer__Lexer__TOK_KEYWORD_REPEAT}, {"REQUIRE", tmodc__lexer__Lexer__TOK_KEYWORD_REQUIRE}, {"RETURN", tmodc__lexer__Lexer__TOK_KEYWORD_RETURN}, {"SET", tmodc__lexer__Lexer__TOK_KEYWORD_SET}, {"SIZEOF", tmodc__lexer__Lexer__TOK_KEYWORD_SIZEOF}, {"STATIC", tmodc__lexer__Lexer__TOK_KEYWORD_STATIC}, {"STRUCT", tmodc__lexer__Lexer__TOK_KEYWORD_STRUCT}, {"SWITCH", tmodc__lexer__Lexer__TOK_KEYWORD_SWITCH}, {"THEN", tmodc__lexer__Lexer__TOK_KEYWORD_THEN}, {"TO", tmodc__lexer__Lexer__TOK_KEYWORD_TO}, {"TYPE", tmodc__lexer__Lexer__TOK_KEYWORD_TYPE}, {"UNION", tmodc__lexer__Lexer__TOK_KEYWORD_UNION}, {"UNTIL", tmodc__lexer__Lexer__TOK_KEYWORD_UNTIL}, {"VAR", tmodc__lexer__Lexer__TOK_KEYWORD_VAR}, {"WHILE", tmodc__lexer__Lexer__TOK_KEYWORD_WHILE}, {"XOR", tmodc__lexer__Lexer__TOK_KEYWORD_XOR}};
 /**
  * Initialize lexer state with source buffer.
  * Source must remain valid for the lifetime of the lexer.
@@ -92,8 +92,8 @@ static tmodc__lexer__Lexer__TokenKind lookup_keyword(const char* start, size_t l
                 return tmodc__lexer__Lexer__TOK_IDENT;
     }
     {
-        const size_t __for_end_l341_c5 = (length);
-        for (i = 1; i <= __for_end_l341_c5; i++)
+        const size_t __for_end_l342_c5 = (length);
+        for (i = 1; i <= __for_end_l342_c5; i++)
         {
             {
                 upper_token[i - 1] = (char)toupper((uchar)start[i - 1]);
@@ -102,8 +102,8 @@ static tmodc__lexer__Lexer__TokenKind lookup_keyword(const char* start, size_t l
     }
     upper_token[length] = '\0';
     {
-        const size_t __for_end_l346_c5 = ((size_t)NUM_KEYWORDS());
-        for (i = 1; i <= __for_end_l346_c5; i++)
+        const size_t __for_end_l347_c5 = ((size_t)NUM_KEYWORDS());
+        for (i = 1; i <= __for_end_l347_c5; i++)
         {
             {
                 pcchar kw = (keyword_table[i - 1]).keyword;
@@ -211,8 +211,8 @@ static bool scan_char_escape(tmodc__lexer__Lexer__TLexer* l)
     {
         advance(&(*l));
         {
-            const integer __for_end_l453_c6 = (2);
-            for (n = 1; n <= __for_end_l453_c6; n++)
+            const integer __for_end_l454_c6 = (2);
+            for (n = 1; n <= __for_end_l454_c6; n++)
             {
                 {
                     if (!isxdigit((uchar)(*((*l)).current)))
@@ -413,18 +413,18 @@ tmodc__lexer__Lexer__TToken tmodc__lexer__Lexer__TLexer__next(tmodc__lexer__Lexe
             break;
         }
     }
-    const char* start_l643_c11 = ((*l)).current;
-    char c_l644_c7 = (*((*l)).current);
-    if (c_l644_c7 == '\0')
+    const char* start_l644_c11 = ((*l)).current;
+    char c_l645_c7 = (*((*l)).current);
+    if (c_l645_c7 == '\0')
     {
-                return make_token(&(*l), tmodc__lexer__Lexer__TOK_EOF, start_l643_c11);
+                return make_token(&(*l), tmodc__lexer__Lexer__TOK_EOF, start_l644_c11);
     }
-    if (c_l644_c7 == '\n')
+    if (c_l645_c7 == '\n')
     {
         advance(&(*l));
-                return make_token(&(*l), tmodc__lexer__Lexer__TOK_NEWLINE, start_l643_c11);
+                return make_token(&(*l), tmodc__lexer__Lexer__TOK_NEWLINE, start_l644_c11);
     }
-    if (c_l644_c7 == '#' && ((*l)).column == 1)
+    if (c_l645_c7 == '#' && ((*l)).column == 1)
     {
         while ((*((*l)).current) != '\0' && (*((*l)).current) != '\n')
         {
@@ -438,9 +438,9 @@ tmodc__lexer__Lexer__TToken tmodc__lexer__Lexer__TLexer__next(tmodc__lexer__Lexe
                 advance(&(*l));
             }
         }
-                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_PREPROCESSOR, start_l643_c11, (size_t)(((*l)).current - start_l643_c11));
+                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_PREPROCESSOR, start_l644_c11, (size_t)(((*l)).current - start_l644_c11));
     }
-    if (is_ident_start(c_l644_c7))
+    if (is_ident_start(c_l645_c7))
     {
         while (is_ident_char((*((*l)).current)))
         {
@@ -448,19 +448,19 @@ tmodc__lexer__Lexer__TToken tmodc__lexer__Lexer__TLexer__next(tmodc__lexer__Lexe
                 advance(&(*l));
             }
         }
-        size_t length_l674_c13 = (size_t)(((*l)).current - start_l643_c11);
-        if (length_l674_c13 > 255)
+        size_t length_l675_c13 = (size_t)(((*l)).current - start_l644_c11);
+        if (length_l675_c13 > 255)
         {
-            tmodc__lexer__Lexer__TToken t = make_token_len(&(*l), tmodc__lexer__Lexer__TOK_ERROR, start_l643_c11, length_l674_c13);
+            tmodc__lexer__Lexer__TToken t = make_token_len(&(*l), tmodc__lexer__Lexer__TOK_ERROR, start_l644_c11, length_l675_c13);
             (t).error_msg = "identifier longer than 255 characters";
                         return t;
         }
-                return make_token_len(&(*l), lookup_keyword(start_l643_c11, length_l674_c13), start_l643_c11, length_l674_c13);
+                return make_token_len(&(*l), lookup_keyword(start_l644_c11, length_l675_c13), start_l644_c11, length_l675_c13);
     }
-    if (isdigit((uchar)c_l644_c7) || (c_l644_c7 == '0' && (peek2(&(*l)) == 'x' || peek2(&(*l)) == 'X' || peek2(&(*l)) == 'o' || peek2(&(*l)) == 'O' || peek2(&(*l)) == 'b' || peek2(&(*l)) == 'B')))
+    if (isdigit((uchar)c_l645_c7) || (c_l645_c7 == '0' && (peek2(&(*l)) == 'x' || peek2(&(*l)) == 'X' || peek2(&(*l)) == 'o' || peek2(&(*l)) == 'O' || peek2(&(*l)) == 'b' || peek2(&(*l)) == 'B')))
     {
         tmodc__lexer__Lexer__TokenKind kind = tmodc__lexer__Lexer__TOK_NUMBER;
-        if (c_l644_c7 == '0' && (peek2(&(*l)) == 'x' || peek2(&(*l)) == 'X' || peek2(&(*l)) == 'o' || peek2(&(*l)) == 'O' || peek2(&(*l)) == 'b' || peek2(&(*l)) == 'B'))
+        if (c_l645_c7 == '0' && (peek2(&(*l)) == 'x' || peek2(&(*l)) == 'X' || peek2(&(*l)) == 'o' || peek2(&(*l)) == 'O' || peek2(&(*l)) == 'b' || peek2(&(*l)) == 'B'))
         {
                         advance(&(*l));
             advance(&(*l));
@@ -475,9 +475,9 @@ tmodc__lexer__Lexer__TToken tmodc__lexer__Lexer__TLexer__next(tmodc__lexer__Lexe
         {
             kind = scan_decimal_number(&(*l));
         }
-                return make_token_len(&(*l), kind, start_l643_c11, (size_t)(((*l)).current - start_l643_c11));
+                return make_token_len(&(*l), kind, start_l644_c11, (size_t)(((*l)).current - start_l644_c11));
     }
-    if (c_l644_c7 == SINGLE_QUOTE)
+    if (c_l645_c7 == SINGLE_QUOTE)
     {
         advance(&(*l));
         if ((*((*l)).current) == '\0' || (*((*l)).current) == '\n')
@@ -499,9 +499,9 @@ tmodc__lexer__Lexer__TToken tmodc__lexer__Lexer__TLexer__next(tmodc__lexer__Lexe
         {
                         return error_token(&(*l), "TLexer::next: Unterminated character literal.");
         }
-                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_CHAR, start_l643_c11, (size_t)(((*l)).current - start_l643_c11));
+                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_CHAR, start_l644_c11, (size_t)(((*l)).current - start_l644_c11));
     }
-    if (c_l644_c7 == DOUBLE_QUOTE)
+    if (c_l645_c7 == DOUBLE_QUOTE)
     {
         advance(&(*l));
         while ((*((*l)).current) != '\0' && (*((*l)).current) != DOUBLE_QUOTE)
@@ -527,9 +527,9 @@ tmodc__lexer__Lexer__TToken tmodc__lexer__Lexer__TLexer__next(tmodc__lexer__Lexe
                         return error_token(&(*l), "TLexer::next: Unterminated string literal,");
         }
         advance(&(*l));
-                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_STRING, start_l643_c11, (size_t)(((*l)).current - start_l643_c11));
+                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_STRING, start_l644_c11, (size_t)(((*l)).current - start_l644_c11));
     }
-    if (c_l644_c7 == '/' && peek2(&(*l)) == '/')
+    if (c_l645_c7 == '/' && peek2(&(*l)) == '/')
     {
         advance(&(*l));
         advance(&(*l));
@@ -539,13 +539,13 @@ tmodc__lexer__Lexer__TToken tmodc__lexer__Lexer__TLexer__next(tmodc__lexer__Lexe
                 advance(&(*l));
             }
         }
-                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_COMMENT_SINGLE, start_l643_c11, (size_t)(((*l)).current - start_l643_c11));
+                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_COMMENT_SINGLE, start_l644_c11, (size_t)(((*l)).current - start_l644_c11));
     }
-    if (c_l644_c7 == '/' && peek2(&(*l)) == '*')
+    if (c_l645_c7 == '/' && peek2(&(*l)) == '*')
     {
         advance(&(*l));
         advance(&(*l));
-        bool is_doc_l768_c13 = peek(&(*l)) == '*';
+        bool is_doc_l769_c13 = peek(&(*l)) == '*';
         while ((*((*l)).current) != '\0')
         {
             {
@@ -563,14 +563,14 @@ tmodc__lexer__Lexer__TToken tmodc__lexer__Lexer__TLexer__next(tmodc__lexer__Lexe
         {
                         return error_token(&(*l), "TLexer::next: Unterminated multi-line comment. /* */");
         }
-                return make_token_len(&(*l), ((is_doc_l768_c13 ? tmodc__lexer__Lexer__TOK_DOC_COMMENT : tmodc__lexer__Lexer__TOK_COMMENT_MULTI)), start_l643_c11, (size_t)(((*l)).current - start_l643_c11));
+                return make_token_len(&(*l), ((is_doc_l769_c13 ? tmodc__lexer__Lexer__TOK_DOC_COMMENT : tmodc__lexer__Lexer__TOK_COMMENT_MULTI)), start_l644_c11, (size_t)(((*l)).current - start_l644_c11));
     }
-    if (c_l644_c7 == '(' && peek2(&(*l)) == '*')
+    if (c_l645_c7 == '(' && peek2(&(*l)) == '*')
     {
         integer nesting = {0};
         advance(&(*l));
         advance(&(*l));
-        bool is_doc_l792_c13 = peek(&(*l)) == '*';
+        bool is_doc_l793_c13 = peek(&(*l)) == '*';
         nesting = 1;
         while ((*((*l)).current) != '\0' && nesting > 0)
         {
@@ -598,56 +598,56 @@ tmodc__lexer__Lexer__TToken tmodc__lexer__Lexer__TLexer__next(tmodc__lexer__Lexe
         {
                         return error_token(&(*l), "TLexer::next: Unterminated Pascal-style comment (* *)");
         }
-                return make_token_len(&(*l), ((is_doc_l792_c13 ? tmodc__lexer__Lexer__TOK_DOC_COMMENT : tmodc__lexer__Lexer__TOK_COMMENT_PASCAL)), start_l643_c11, (size_t)(((*l)).current - start_l643_c11));
+                return make_token_len(&(*l), ((is_doc_l793_c13 ? tmodc__lexer__Lexer__TOK_DOC_COMMENT : tmodc__lexer__Lexer__TOK_COMMENT_PASCAL)), start_l644_c11, (size_t)(((*l)).current - start_l644_c11));
     }
-    switch (c_l644_c7)
+    switch (c_l645_c7)
     {
         case '(':
         {
             advance(&(*l));
-                        return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_LPAREN, start_l643_c11, 1);
+                        return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_LPAREN, start_l644_c11, 1);
         }
         break;
         case ')':
         {
             advance(&(*l));
-                        return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_RPAREN, start_l643_c11, 1);
+                        return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_RPAREN, start_l644_c11, 1);
         }
         break;
         case '{':
         {
             advance(&(*l));
-                        return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_LBRACE, start_l643_c11, 1);
+                        return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_LBRACE, start_l644_c11, 1);
         }
         break;
         case '}':
         {
             advance(&(*l));
-                        return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_RBRACE, start_l643_c11, 1);
+                        return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_RBRACE, start_l644_c11, 1);
         }
         break;
         case '[':
         {
             advance(&(*l));
-                        return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_LBRACKET, start_l643_c11, 1);
+                        return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_LBRACKET, start_l644_c11, 1);
         }
         break;
         case ']':
         {
             advance(&(*l));
-                        return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_RBRACKET, start_l643_c11, 1);
+                        return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_RBRACKET, start_l644_c11, 1);
         }
         break;
         case ';':
         {
             advance(&(*l));
-                        return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_SEMICOLON, start_l643_c11, 1);
+                        return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_SEMICOLON, start_l644_c11, 1);
         }
         break;
         case ',':
         {
             advance(&(*l));
-                        return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_COMMA, start_l643_c11, 1);
+                        return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_COMMA, start_l644_c11, 1);
         }
         break;
         case '+':
@@ -655,11 +655,11 @@ tmodc__lexer__Lexer__TToken tmodc__lexer__Lexer__TLexer__next(tmodc__lexer__Lexe
             advance(&(*l));
             if (match(&(*l), '='))
             {
-                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_ADD_EQ, start_l643_c11, 2);
+                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_ADD_EQ, start_l644_c11, 2);
             }
             else
             {
-                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_ADD, start_l643_c11, 1);
+                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_ADD, start_l644_c11, 1);
             }
         }
         break;
@@ -668,11 +668,11 @@ tmodc__lexer__Lexer__TToken tmodc__lexer__Lexer__TLexer__next(tmodc__lexer__Lexe
             advance(&(*l));
             if (match(&(*l), '='))
             {
-                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_SUB_EQ, start_l643_c11, 2);
+                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_SUB_EQ, start_l644_c11, 2);
             }
             else
             {
-                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_SUB, start_l643_c11, 1);
+                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_SUB, start_l644_c11, 1);
             }
         }
         break;
@@ -681,13 +681,13 @@ tmodc__lexer__Lexer__TToken tmodc__lexer__Lexer__TLexer__next(tmodc__lexer__Lexe
             advance(&(*l));
             if (match(&(*l), '*'))
             {
-                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_POWER, start_l643_c11, 2);
+                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_POWER, start_l644_c11, 2);
             }
             if (match(&(*l), '='))
             {
-                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_MUL_EQ, start_l643_c11, 2);
+                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_MUL_EQ, start_l644_c11, 2);
             }
-                        return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_MUL, start_l643_c11, 1);
+                        return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_MUL, start_l644_c11, 1);
         }
         break;
         case '/':
@@ -695,11 +695,11 @@ tmodc__lexer__Lexer__TToken tmodc__lexer__Lexer__TLexer__next(tmodc__lexer__Lexe
             advance(&(*l));
             if (match(&(*l), '='))
             {
-                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_DIV_EQ, start_l643_c11, 2);
+                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_DIV_EQ, start_l644_c11, 2);
             }
             else
             {
-                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_DIV, start_l643_c11, 1);
+                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_DIV, start_l644_c11, 1);
             }
         }
         break;
@@ -708,11 +708,11 @@ tmodc__lexer__Lexer__TToken tmodc__lexer__Lexer__TLexer__next(tmodc__lexer__Lexe
             advance(&(*l));
             if (match(&(*l), '='))
             {
-                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_MOD_EQ, start_l643_c11, 2);
+                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_MOD_EQ, start_l644_c11, 2);
             }
             else
             {
-                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_MOD, start_l643_c11, 1);
+                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_MOD, start_l644_c11, 1);
             }
         }
         break;
@@ -721,11 +721,11 @@ tmodc__lexer__Lexer__TToken tmodc__lexer__Lexer__TLexer__next(tmodc__lexer__Lexe
             advance(&(*l));
             if (match(&(*l), '='))
             {
-                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_EQ_EQ, start_l643_c11, 2);
+                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_EQ_EQ, start_l644_c11, 2);
             }
             else
             {
-                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_EQ, start_l643_c11, 1);
+                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_EQ, start_l644_c11, 1);
             }
         }
         break;
@@ -734,11 +734,11 @@ tmodc__lexer__Lexer__TToken tmodc__lexer__Lexer__TLexer__next(tmodc__lexer__Lexe
             advance(&(*l));
             if (match(&(*l), '='))
             {
-                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_NOT_EQ, start_l643_c11, 2);
+                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_NOT_EQ, start_l644_c11, 2);
             }
             else
             {
-                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_NOT, start_l643_c11, 1);
+                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_NOT, start_l644_c11, 1);
             }
         }
         break;
@@ -749,24 +749,24 @@ tmodc__lexer__Lexer__TToken tmodc__lexer__Lexer__TLexer__next(tmodc__lexer__Lexe
             {
                 if (match(&(*l), '='))
                 {
-                                        return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_LSHIFT_EQ, start_l643_c11, 3);
+                                        return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_LSHIFT_EQ, start_l644_c11, 3);
                 }
                 else
                 {
-                                        return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_BITWISE_LSHIFT, start_l643_c11, 2);
+                                        return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_BITWISE_LSHIFT, start_l644_c11, 2);
                 }
             }
             else if (match(&(*l), '>'))
             {
-                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_NOT_EQ, start_l643_c11, 2);
+                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_NOT_EQ, start_l644_c11, 2);
             }
             else if (match(&(*l), '='))
             {
-                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_LESS_EQ, start_l643_c11, 2);
+                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_LESS_EQ, start_l644_c11, 2);
             }
             else
             {
-                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_LESS, start_l643_c11, 1);
+                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_LESS, start_l644_c11, 1);
             }
         }
         break;
@@ -777,20 +777,20 @@ tmodc__lexer__Lexer__TToken tmodc__lexer__Lexer__TLexer__next(tmodc__lexer__Lexe
             {
                 if (match(&(*l), '='))
                 {
-                                        return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_RSHIFT_EQ, start_l643_c11, 3);
+                                        return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_RSHIFT_EQ, start_l644_c11, 3);
                 }
                 else
                 {
-                                        return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_BITWISE_RSHIFT, start_l643_c11, 2);
+                                        return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_BITWISE_RSHIFT, start_l644_c11, 2);
                 }
             }
             else if (match(&(*l), '='))
             {
-                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_GREATER_EQ, start_l643_c11, 2);
+                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_GREATER_EQ, start_l644_c11, 2);
             }
             else
             {
-                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_GREATER, start_l643_c11, 1);
+                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_GREATER, start_l644_c11, 1);
             }
         }
         break;
@@ -799,15 +799,15 @@ tmodc__lexer__Lexer__TToken tmodc__lexer__Lexer__TLexer__next(tmodc__lexer__Lexe
             advance(&(*l));
             if (match(&(*l), ':'))
             {
-                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_COLON_COLON, start_l643_c11, 2);
+                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_COLON_COLON, start_l644_c11, 2);
             }
             else if (match(&(*l), '='))
             {
-                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_COLON_EQ, start_l643_c11, 2);
+                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_COLON_EQ, start_l644_c11, 2);
             }
             else
             {
-                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_COLON, start_l643_c11, 1);
+                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_COLON, start_l644_c11, 1);
             }
         }
         break;
@@ -818,16 +818,16 @@ tmodc__lexer__Lexer__TToken tmodc__lexer__Lexer__TLexer__next(tmodc__lexer__Lexe
             {
                 if (match(&(*l), '.'))
                 {
-                                        return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_DOT_DOT_DOT, start_l643_c11, 3);
+                                        return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_DOT_DOT_DOT, start_l644_c11, 3);
                 }
                 else
                 {
-                                        return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_DOT_DOT, start_l643_c11, 2);
+                                        return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_DOT_DOT, start_l644_c11, 2);
                 }
             }
             else
             {
-                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_DOT, start_l643_c11, 1);
+                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_DOT, start_l644_c11, 1);
             }
         }
         break;
@@ -836,15 +836,15 @@ tmodc__lexer__Lexer__TToken tmodc__lexer__Lexer__TLexer__next(tmodc__lexer__Lexe
             advance(&(*l));
             if (match(&(*l), '&'))
             {
-                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_KEYWORD_AND, start_l643_c11, 2);
+                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_KEYWORD_AND, start_l644_c11, 2);
             }
             else if (match(&(*l), '='))
             {
-                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_AND_EQ, start_l643_c11, 2);
+                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_AND_EQ, start_l644_c11, 2);
             }
             else
             {
-                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_BITWISE_AND, start_l643_c11, 1);
+                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_BITWISE_AND, start_l644_c11, 1);
             }
         }
         break;
@@ -853,40 +853,40 @@ tmodc__lexer__Lexer__TToken tmodc__lexer__Lexer__TLexer__next(tmodc__lexer__Lexe
             advance(&(*l));
             if (match(&(*l), '|'))
             {
-                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_KEYWORD_OR, start_l643_c11, 2);
+                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_KEYWORD_OR, start_l644_c11, 2);
             }
             else if (match(&(*l), '='))
             {
-                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_OR_EQ, start_l643_c11, 2);
+                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_OR_EQ, start_l644_c11, 2);
             }
             else
             {
-                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_BITWISE_OR, start_l643_c11, 1);
+                                return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_BITWISE_OR, start_l644_c11, 1);
             }
         }
         break;
         case '^':
         {
             advance(&(*l));
-                        return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_CARET, start_l643_c11, 1);
+                        return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_CARET, start_l644_c11, 1);
         }
         break;
         case '~':
         {
             advance(&(*l));
-                        return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_BITWISE_NOT, start_l643_c11, 1);
+                        return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_BITWISE_NOT, start_l644_c11, 1);
         }
         break;
         case '?':
         {
             advance(&(*l));
-                        return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_QUESTION, start_l643_c11, 1);
+                        return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_QUESTION, start_l644_c11, 1);
         }
         break;
         case '@':
         {
             advance(&(*l));
-                        return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_AT, start_l643_c11, 1);
+                        return make_token_len(&(*l), tmodc__lexer__Lexer__TOK_AT, start_l644_c11, 1);
         }
         break;
         default:
@@ -1440,6 +1440,11 @@ const char* tmodc__lexer__Lexer__TokenKind__to_string(const tmodc__lexer__Lexer_
                         return "RECURSIVE";
         }
         break;
+        case tmodc__lexer__Lexer__TOK_KEYWORD_INFIX:
+        {
+                        return "INFIX";
+        }
+        break;
         case tmodc__lexer__Lexer__TOK_KEYWORD_STRUCT:
         {
                         return "STRUCT";
@@ -1558,8 +1563,8 @@ const char* tmodc__lexer__Lexer__TokenKind__to_string(const tmodc__lexer__Lexer_
  */
 void tmodc__lexer__Lexer__TToken__print(tmodc__lexer__Lexer__TToken* t)
 {
-    const char* kind_name_l1104_c15 = tmodc__lexer__Lexer__TokenKind__to_string(((*t)).kind);
-    printf("Token { kind: '%-12s', line: %3d, column: %3d, ", kind_name_l1104_c15, ((*t)).line, ((*t)).column);
+    const char* kind_name_l1106_c15 = tmodc__lexer__Lexer__TokenKind__to_string(((*t)).kind);
+    printf("Token { kind: '%-12s', line: %3d, column: %3d, ", kind_name_l1106_c15, ((*t)).line, ((*t)).column);
     if (((*t)).length > 0 && ((*t)).start != nil)
     {
         printf("text: '%.*s', ", (int)((*t)).length, ((*t)).start);

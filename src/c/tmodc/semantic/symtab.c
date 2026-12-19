@@ -185,7 +185,7 @@ void tmodc__semantic__symtab__symtab_define_let(tmodc__arena__Arena* arena, tmod
         tmodc__arena__arena_append_ptr(arena, (tmodc__arena__ppvoid)(&((*table)).symbols), &((*table)).count, &((*table)).capacity, (tmodc__arena__pvoid)symbol);
                 return;
     }
-    if (((*existing)).kind == tmodc__node__SYM_KIND_LET)
+    if (((*existing)).kind == 3)
     {
         {
             const size_t __for_end_l189_c6 = (((*table)).count);

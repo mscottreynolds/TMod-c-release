@@ -19,7 +19,7 @@ import
     TOK_RBRACKET, TOK_KEYWORD_OF, TOK_IDENT, TOK_KEYWORD_PACKED, TOK_KEYWORD_STRUCT,
     TOK_KEYWORD_END, TOK_KEYWORD_PROCEDURE, TOK_KEYWORD_FUNCTION, TOK_KEYWORD_SET, TOK_COLON, 
     TOK_KEYWORD_BEGIN, TOK_COLON_COLON, TOK_KEYWORD_EXPORT, TOK_KEYWORD_EXTERN, TOK_KEYWORD_STATIC,
-    TOK_KEYWORD_RECURSIVE, TOK_KEYWORD_TYPE, TOK_EQ, TOK_COMMA, TOK_KEYWORD_IMPORT,
+    TOK_KEYWORD_RECURSIVE, TOK_KEYWORD_INFIX, TOK_KEYWORD_TYPE, TOK_EQ, TOK_COMMA, TOK_KEYWORD_IMPORT,
     TOK_KEYWORD_VAR, TOK_KEYWORD_LET, TOK_KEYWORD_OPAQUE, TOK_DOT, TOK_KEYWORD_REQUIRE,
     TOK_PREPROCESSOR, TOK_KEYWORD_ENSURE, TOK_KEYWORD_UNTIL, TOK_KEYWORD_ELSIF,
     TOK_KEYWORD_ELSE, TOK_KEYWORD_CASE, TOK_KEYWORD_ASSERT, TOK_KEYWORD_INC, TOK_KEYWORD_DEC,
@@ -295,6 +295,9 @@ begin
             (p.match(TOK_KEYWORD_STATIC))
         end
 
+        // Either order. Each keyword once.
+        (p.match(TOK_KEYWORD_RECURSIVE))
+        (p.match(TOK_KEYWORD_INFIX))
         (p.match(TOK_KEYWORD_RECURSIVE))
 
         if p.check(TOK_KEYWORD_EXTERN) then
@@ -772,7 +775,7 @@ begin
         end
         p.advance()     // method / member name
     end
-end TParsre::parse_optional_end_tag
+end TParser::parse_optional_end_tag
 
 
 (*
@@ -784,6 +787,7 @@ begin
     var is_extern: bool = false
     var is_static: bool = false
     var is_recursive: bool = false
+    var is_infix: bool = false
 
     // Top-level doc comment?
     if p.check(TOK_DOC_COMMENT) then
@@ -818,7 +822,7 @@ begin
             return parse_var_decl(@p, ext_exported, true, false)
         end
         if p.check(TOK_KEYWORD_PROCEDURE) or p.check(TOK_KEYWORD_FUNCTION) then
-            return parse_proc_or_func_decl(@p, ext_exported, false, true)
+            return parse_proc_or_func_decl(@p, ext_exported, false, true, false)
         end
 
         p.error_at("TParser::parse_decl: EXTERN requires TYPE, VAR, PROCEDURE or FUNCTION", true)
@@ -835,7 +839,17 @@ begin
 
     // RECURSIVE (optional for procedures/functions, 
     // but required if a procedure/function actually is recursive.)
+    // INFIX and RECURSIVE may appear in either order.
     is_recursive := p.match(TOK_KEYWORD_RECURSIVE)
+    is_infix := p.match(TOK_KEYWORD_INFIX)
+    if not is_recursive then
+        is_recursive := p.match(TOK_KEYWORD_RECURSIVE)
+    end
+    if is_infix and
+            not p.check(TOK_KEYWORD_PROCEDURE) and
+            not p.check(TOK_KEYWORD_FUNCTION) then
+        p.error_at("TParser::parse_decl: INFIX requires PROCEDURE or FUNCTION", true)
+    end
 
     if p.check(TOK_KEYWORD_DEFINE) then
         return p.parse_define(exported)
@@ -858,7 +872,7 @@ begin
     end
     // PROCEDURE or FUNCTION
     if p.check(TOK_KEYWORD_PROCEDURE) or p.check(TOK_KEYWORD_FUNCTION) then
-        return parse_proc_or_func_decl(@p, exported, is_recursive, is_extern)
+        return parse_proc_or_func_decl(@p, exported, is_recursive, is_extern, is_infix)
     end
 
     // Fallback - should almost never hit for valid TMod-c for now

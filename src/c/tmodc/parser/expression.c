@@ -21,6 +21,7 @@ void tmodc__parser__expression(void);
 #include "../arena.h"
 #include "../ttype.h"
 #include "../lexer/Lexer.h"
+static tmodc__node__pNode parse_infix_method(tmodc__parser__parser_common__pParser p);
 static bool parser_sizeof_operand_is_type(tmodc__parser__parser_common__pParser p);
 static void parse_call_arguments(tmodc__parser__parser_common__pParser p, tmodc__node__pNode call);
 /**
@@ -38,13 +39,47 @@ tmodc__node__pNode tmodc__parser__expression__parse_conditional(tmodc__parser__p
         then_expr = tmodc__parser__parser_main__TParser__parse_expr(&(*p));
         tmodc__parser__parser_common__consume(p, tmodc__lexer__Lexer__TOK_COLON, "parse_conditional: expected ':' after ternary then branch");
         else_expr = tmodc__parser__expression__parse_conditional(p);
-        ternary = tmodc__node__node_create(((*p)).arena, tmodc__node__NODE_TERNARY, ((*cond)).token);
+        ternary = tmodc__node__node_create(((*p)).arena, 54, ((*cond)).token);
         (((*ternary)).ternary).cond = cond;
         (((*ternary)).ternary).then_expr = then_expr;
         (((*ternary)).ternary).else_expr = else_expr;
                 return ternary;
     }
         return cond;
+}
+
+static tmodc__node__pNode parse_infix_method(tmodc__parser__parser_common__pParser p)
+{
+    assert(p != nil); /* precondition */
+    tmodc__node__pNode left = tmodc__parser__expression__parse_shift(p);
+    while ((((*p)).current).kind == tmodc__lexer__Lexer__TOK_IDENT)
+    {
+        {
+            tmodc__lexer__Lexer__TToken method_tok = ((*p)).current;
+            tmodc__node__pNode right = nil;
+            tmodc__node__pNode call = nil;
+            tmodc__parser__parser_common__advance(p);
+            right = tmodc__parser__expression__parse_shift(p);
+            if (right == nil)
+            {
+                tmodc__parser__parser_common__error_at(p, "parse_infix_method: expected expression after method name", true);
+            }
+            call = tmodc__node__node_create(((*p)).arena, 53, method_tok);
+            (((*call)).call).name = (method_tok).start;
+            (((*call)).call).name_len = (method_tok).length;
+            (((*call)).call).method_owner = nil;
+            (((*call)).call).method_owner_len = 0;
+            (((*call)).call).receiver_expr = left;
+            (((*call)).call).callee_expr = nil;
+            (((*call)).call).args = nil;
+            (((*call)).call).argc = 0;
+            (((*call)).call).is_infix = true;
+            (((*call)).call).arg_capacity = 0;
+            tmodc__arena__arena_append_ptr(((*p)).arena, (tmodc__arena__ppvoid)(&(((*call)).call).args), &(((*call)).call).argc, &(((*call)).call).arg_capacity, right);
+            left = call;
+        }
+    }
+        return left;
 }
 
 /**
@@ -64,7 +99,7 @@ tmodc__node__pNode tmodc__parser__expression__parse_logical_or(tmodc__parser__pa
             {
                 tmodc__parser__parser_common__error_at(p, "parse_logical_or: expected expression after OR", true);
             }
-            binary = tmodc__node__node_create(((*p)).arena, tmodc__node__NODE_BINARY, ((*left)).token);
+            binary = tmodc__node__node_create(((*p)).arena, 48, ((*left)).token);
             (((*binary)).binary).left = left;
             (((*binary)).binary).right = right;
             (((*binary)).binary).op = tmodc__lexer__Lexer__TOK_KEYWORD_OR;
@@ -91,7 +126,7 @@ tmodc__node__pNode tmodc__parser__expression__parse_logical_and(tmodc__parser__p
             {
                 tmodc__parser__parser_common__error_at(p, "parse_logical_and: expected expression after AND", true);
             }
-            binary = tmodc__node__node_create(((*p)).arena, tmodc__node__NODE_BINARY, ((*left)).token);
+            binary = tmodc__node__node_create(((*p)).arena, 48, ((*left)).token);
             (((*binary)).binary).left = left;
             (((*binary)).binary).right = right;
             (((*binary)).binary).op = tmodc__lexer__Lexer__TOK_KEYWORD_AND;
@@ -122,7 +157,7 @@ tmodc__node__pNode tmodc__parser__expression__parse_equality(tmodc__parser__pars
                 {
                     tmodc__parser__parser_common__error_at(p, "parse_equality: expected expression after equality operator", true);
                 }
-                binary = tmodc__node__node_create(((*p)).arena, tmodc__node__NODE_BINARY, ((*left)).token);
+                binary = tmodc__node__node_create(((*p)).arena, 48, ((*left)).token);
                 (((*binary)).binary).left = left;
                 (((*binary)).binary).right = right;
                 (((*binary)).binary).op = op;
@@ -144,7 +179,7 @@ tmodc__node__pNode tmodc__parser__expression__parse_equality(tmodc__parser__pars
 tmodc__node__pNode tmodc__parser__expression__parse_relational(tmodc__parser__parser_common__pParser p)
 {
     assert(p != nil); /* precondition */
-    tmodc__node__pNode left = tmodc__parser__expression__parse_shift(p);
+    tmodc__node__pNode left = parse_infix_method(p);
     while (true)
     {
         {
@@ -154,12 +189,12 @@ tmodc__node__pNode tmodc__parser__expression__parse_relational(tmodc__parser__pa
                 tmodc__node__pNode right = nil;
                 tmodc__node__pNode binary = nil;
                 tmodc__parser__parser_common__advance(p);
-                right = tmodc__parser__expression__parse_shift(p);
+                right = parse_infix_method(p);
                 if (right == nil)
                 {
                     tmodc__parser__parser_common__error_at(p, "parse_relational: expected expression after relational operator", true);
                 }
-                binary = tmodc__node__node_create(((*p)).arena, tmodc__node__NODE_BINARY, ((*left)).token);
+                binary = tmodc__node__node_create(((*p)).arena, 48, ((*left)).token);
                 (((*binary)).binary).left = left;
                 (((*binary)).binary).right = right;
                 (((*binary)).binary).op = op;
@@ -196,7 +231,7 @@ tmodc__node__pNode tmodc__parser__expression__parse_shift(tmodc__parser__parser_
                 {
                     tmodc__parser__parser_common__error_at(p, "parse_shift: expected expression after shift operator", true);
                 }
-                binary = tmodc__node__node_create(((*p)).arena, tmodc__node__NODE_BINARY, ((*left)).token);
+                binary = tmodc__node__node_create(((*p)).arena, 48, ((*left)).token);
                 (((*binary)).binary).left = left;
                 (((*binary)).binary).right = right;
                 (((*binary)).binary).op = op;
@@ -233,7 +268,7 @@ tmodc__node__pNode tmodc__parser__expression__parse_additive(tmodc__parser__pars
                 {
                     tmodc__parser__parser_common__error_at(p, "parse_additive: expected expression after additive operator", true);
                 }
-                binary = tmodc__node__node_create(((*p)).arena, tmodc__node__NODE_BINARY, ((*left)).token);
+                binary = tmodc__node__node_create(((*p)).arena, 48, ((*left)).token);
                 (((*binary)).binary).left = left;
                 (((*binary)).binary).right = right;
                 (((*binary)).binary).op = op;
@@ -270,7 +305,7 @@ tmodc__node__pNode tmodc__parser__expression__parse_multiplicative(tmodc__parser
                 {
                     tmodc__parser__parser_common__error_at(p, "parse_multiplicative: expected expression after multiplicative", true);
                 }
-                binary = tmodc__node__node_create(((*p)).arena, tmodc__node__NODE_BINARY, ((*left)).token);
+                binary = tmodc__node__node_create(((*p)).arena, 48, ((*left)).token);
                 (((*binary)).binary).left = left;
                 (((*binary)).binary).right = right;
                 (((*binary)).binary).op = op;
@@ -301,7 +336,7 @@ tmodc__node__pNode tmodc__parser__expression__parse_power(tmodc__parser__parser_
         {
             tmodc__parser__parser_common__error_at(p, "parse_power: expected expression after **", true);
         }
-        binary = tmodc__node__node_create(((*p)).arena, tmodc__node__NODE_BINARY, ((*left)).token);
+        binary = tmodc__node__node_create(((*p)).arena, 48, ((*left)).token);
         (((*binary)).binary).left = left;
         (((*binary)).binary).right = right;
         (((*binary)).binary).op = tmodc__lexer__Lexer__TOK_POWER;
@@ -338,7 +373,7 @@ tmodc__node__pNode tmodc__parser__expression__parse_sizeof(tmodc__parser__parser
     tmodc__node__pNode n = nil;
     tmodc__parser__parser_common__consume(p, tmodc__lexer__Lexer__TOK_KEYWORD_SIZEOF, "parse_sizeof: expected SIZEOF");
     tmodc__parser__parser_common__consume(p, tmodc__lexer__Lexer__TOK_LPAREN, "parse_sizeof: expected '(' after SIZEOF");
-    n = tmodc__node__node_create(((*p)).arena, tmodc__node__NODE_SIZEOF, tok);
+    n = tmodc__node__node_create(((*p)).arena, 40, tok);
     if (parser_sizeof_operand_is_type(p))
     {
         (((*n)).sizeof_expr).is_type = true;
@@ -369,7 +404,7 @@ tmodc__node__pNode tmodc__parser__expression__parse_countof(tmodc__parser__parse
     tmodc__node__pNode n = nil;
     tmodc__parser__parser_common__consume(p, tmodc__lexer__Lexer__TOK_KEYWORD_COUNTOF, "parse_countof: expected COUNTOF");
     tmodc__parser__parser_common__consume(p, tmodc__lexer__Lexer__TOK_LPAREN, "parse_countof: expected '(' after COUNTOF");
-    n = tmodc__node__node_create(((*p)).arena, tmodc__node__NODE_COUNTOF, tok);
+    n = tmodc__node__node_create(((*p)).arena, 41, tok);
     if (parser_sizeof_operand_is_type(p))
     {
         (((*n)).sizeof_expr).is_type = true;
@@ -425,7 +460,7 @@ tmodc__node__pNode tmodc__parser__expression__parse_inc_dec_expr(tmodc__parser__
         }
     }
     tmodc__parser__parser_common__consume(p, tmodc__lexer__Lexer__TOK_RPAREN, "parse_inc_dec_expr: expected ')' after INC/DEC arguments");
-    n = tmodc__node__node_create(((*p)).arena, (is_inc ? tmodc__node__NODE_INC : tmodc__node__NODE_DEC), tok);
+    n = tmodc__node__node_create(((*p)).arena, (is_inc ? 42 : 43), tok);
     (((*n)).binary).left = designator;
     (((*n)).binary).right = step;
     (((*n)).binary).op = (is_inc ? tmodc__lexer__Lexer__TOK_ADD : tmodc__lexer__Lexer__TOK_SUB);
@@ -465,7 +500,7 @@ tmodc__node__pNode tmodc__parser__expression__parse_unary(tmodc__parser__parser_
         {
             tmodc__parser__parser_common__error_at(p, "parse_unary: expected expression after unary operator", true);
         }
-        unary = tmodc__node__node_create(((*p)).arena, tmodc__node__NODE_UNARY, tok);
+        unary = tmodc__node__node_create(((*p)).arena, 49, tok);
         (((*unary)).unary).operand = operand;
         (((*unary)).unary).op = op;
         if (tmodc__parser__parser_common__match(p, tmodc__lexer__Lexer__TOK_KEYWORD_AS))
@@ -473,7 +508,7 @@ tmodc__node__pNode tmodc__parser__expression__parse_unary(tmodc__parser__parser_
             tmodc__ttype__TType* target = {0};
             tmodc__node__pNode cast_node = {0};
             target = tmodc__parser__parser_main__TParser__parse_parameter_type(&(*p));
-            cast_node = tmodc__node__node_create(((*p)).arena, tmodc__node__NODE_CAST, ((*unary)).token);
+            cast_node = tmodc__node__node_create(((*p)).arena, 50, ((*unary)).token);
             (((*cast_node)).cast_expr).expr = unary;
             (((*cast_node)).cast_expr).target_type = target;
                         return cast_node;
@@ -492,7 +527,7 @@ tmodc__node__pNode tmodc__parser__expression__parse_unary(tmodc__parser__parser_
         {
             tmodc__parser__parser_common__error_at(p, "parse_unary: expected expression after unary operator", true);
         }
-        unary = tmodc__node__node_create(((*p)).arena, tmodc__node__NODE_UNARY, tok);
+        unary = tmodc__node__node_create(((*p)).arena, 49, tok);
         (((*unary)).unary).operand = operand;
         (((*unary)).unary).op = op;
                 return unary;
@@ -521,7 +556,7 @@ tmodc__node__pNode tmodc__parser__expression__parse_cast(tmodc__parser__parser_c
         tmodc__parser__parser_common__consume(p, tmodc__lexer__Lexer__TOK_COMMA, "parse_cast: expected ',' after type in CAST");
         e = tmodc__parser__parser_main__TParser__parse_expr(&(*p));
         tmodc__parser__parser_common__consume(p, tmodc__lexer__Lexer__TOK_RPAREN, "parse_cast: expected ')' after CAST expression");
-        cast_node = tmodc__node__node_create(((*p)).arena, tmodc__node__NODE_CAST, ((*p)).current);
+        cast_node = tmodc__node__node_create(((*p)).arena, 50, ((*p)).current);
         (((*cast_node)).cast_expr).expr = e;
         (((*cast_node)).cast_expr).target_type = target;
                 return cast_node;
@@ -536,7 +571,7 @@ tmodc__node__pNode tmodc__parser__expression__parse_cast(tmodc__parser__parser_c
         tmodc__ttype__TType* target = {0};
         tmodc__node__pNode cast_node = {0};
         target = tmodc__parser__parser_main__TParser__parse_parameter_type(&(*p));
-        cast_node = tmodc__node__node_create(((*p)).arena, tmodc__node__NODE_CAST, ((*expr)).token);
+        cast_node = tmodc__node__node_create(((*p)).arena, 50, ((*expr)).token);
         (((*cast_node)).cast_expr).expr = expr;
         (((*cast_node)).cast_expr).target_type = target;
                 return cast_node;
@@ -586,11 +621,11 @@ tmodc__node__pNode tmodc__parser__expression__parse_postfix(tmodc__parser__parse
         {
             if (tmodc__parser__parser_common__check(p, tmodc__lexer__Lexer__TOK_LPAREN))
             {
-                if (((*expr)).kind == tmodc__node__NODE_FIELD_ACCESS)
+                if (((*expr)).kind == 23)
                 {
                     tmodc__node__pNode call = nil;
                     tmodc__node__pNode recv = (((*expr)).field_access).record_;
-                    call = tmodc__node__node_create(((*p)).arena, tmodc__node__NODE_CALL, ((*expr)).token);
+                    call = tmodc__node__node_create(((*p)).arena, 53, ((*expr)).token);
                     (((*call)).call).name = (((*expr)).field_access).field_name;
                     (((*call)).call).name_len = (((*expr)).field_access).field_len;
                     (((*call)).call).method_owner = nil;
@@ -623,7 +658,7 @@ tmodc__node__pNode tmodc__parser__expression__parse_postfix(tmodc__parser__parse
                 }
                 field_tok = ((*p)).current;
                 tmodc__parser__parser_common__advance(p);
-                field_node = tmodc__node__node_create(((*p)).arena, tmodc__node__NODE_FIELD_ACCESS, field_tok);
+                field_node = tmodc__node__node_create(((*p)).arena, 23, field_tok);
                 (((*field_node)).field_access).record_ = expr;
                 (((*field_node)).field_access).field_name = (field_tok).start;
                 (((*field_node)).field_access).field_len = (field_tok).length;
@@ -631,7 +666,7 @@ tmodc__node__pNode tmodc__parser__expression__parse_postfix(tmodc__parser__parse
             }
             else if (tmodc__parser__parser_common__match(p, tmodc__lexer__Lexer__TOK_CARET))
             {
-                tmodc__node__pNode unary = tmodc__node__node_create(((*p)).arena, tmodc__node__NODE_UNARY, ((*p)).current);
+                tmodc__node__pNode unary = tmodc__node__node_create(((*p)).arena, 49, ((*p)).current);
                 (((*unary)).unary).op = tmodc__lexer__Lexer__TOK_CARET;
                 (((*unary)).unary).operand = expr;
                 expr = unary;
@@ -643,13 +678,13 @@ tmodc__node__pNode tmodc__parser__expression__parse_postfix(tmodc__parser__parse
                 tmodc__node__pNode call = nil;
                 const char* owner_start = nil;
                 size_t owner_len = 0;
-                while (((*root)).kind == tmodc__node__NODE_FIELD_ACCESS)
+                while (((*root)).kind == 23)
                 {
                     {
                         root = (((*root)).field_access).record_;
                     }
                 }
-                if (((*root)).kind != tmodc__node__NODE_IDENT)
+                if (((*root)).kind != 52)
                 {
                     tmodc__parser__parser_common__error_at(p, "parse_postfix: expected a name before '::'", true);
                 }
@@ -666,7 +701,7 @@ tmodc__node__pNode tmodc__parser__expression__parse_postfix(tmodc__parser__parse
                 {
                     tmodc__parser__parser_common__error_at(p, "parse_postfix: expected '(' after qualified method name", true);
                 }
-                call = tmodc__node__node_create(((*p)).arena, tmodc__node__NODE_CALL, method_tok);
+                call = tmodc__node__node_create(((*p)).arena, 53, method_tok);
                 (((*call)).call).name = (method_tok).start;
                 (((*call)).call).name_len = (method_tok).length;
                 (((*call)).call).method_owner = owner_start;
@@ -724,7 +759,7 @@ tmodc__node__pNode tmodc__parser__expression__parse_primary(tmodc__parser__parse
             {
                 tmodc__parser__parser_common__error_at(p, "parse_primary: expected '(' after qualified method name", true);
             }
-            call = tmodc__node__node_create(((*p)).arena, tmodc__node__NODE_CALL, method_tok);
+            call = tmodc__node__node_create(((*p)).arena, 53, method_tok);
             (((*call)).call).name = (method_tok).start;
             (((*call)).call).name_len = (method_tok).length;
             (((*call)).call).method_owner = (ident_tok).start;
@@ -742,14 +777,14 @@ tmodc__node__pNode tmodc__parser__expression__parse_primary(tmodc__parser__parse
         {
                         return tmodc__parser__expression__parse_call(p, ident_tok);
         }
-        ident = tmodc__node__node_create(((*p)).arena, tmodc__node__NODE_IDENT, ident_tok);
+        ident = tmodc__node__node_create(((*p)).arena, 52, ident_tok);
         (((*ident)).ident).value = (ident_tok).start;
         (((*ident)).ident).length = (ident_tok).length;
                 return ident;
     }
     else if ((((*p)).current).kind == tmodc__lexer__Lexer__TOK_STRING || (((*p)).current).kind == tmodc__lexer__Lexer__TOK_NUMBER || (((*p)).current).kind == tmodc__lexer__Lexer__TOK_REAL || (((*p)).current).kind == tmodc__lexer__Lexer__TOK_CHAR)
     {
-        tmodc__node__pNode lit = tmodc__node__node_create(((*p)).arena, tmodc__node__NODE_LITERAL, ((*p)).current);
+        tmodc__node__pNode lit = tmodc__node__node_create(((*p)).arena, 51, ((*p)).current);
         (((*lit)).literal).value = (((*p)).current).start;
         (((*lit)).literal).length = (((*p)).current).length;
         tmodc__parser__parser_common__advance(p);
@@ -764,7 +799,7 @@ tmodc__node__pNode tmodc__parser__expression__parse_primary(tmodc__parser__parse
             tmodc__parser__parser_common__error_at(p, "parse_primary: expected expression inside parentheses", true);
         }
         tmodc__parser__parser_common__consume(p, tmodc__lexer__Lexer__TOK_RPAREN, "parse_primary: expected ')' after parenthesized expression");
-        paren = tmodc__node__node_create(((*p)).arena, tmodc__node__NODE_PAREN, ((*inner)).token);
+        paren = tmodc__node__node_create(((*p)).arena, 47, ((*inner)).token);
         (((*paren)).paren).expr = inner;
                 return paren;
     }
@@ -786,7 +821,7 @@ tmodc__node__pNode tmodc__parser__expression__parse_primary(tmodc__parser__parse
 tmodc__node__pNode tmodc__parser__expression__parse_call(tmodc__parser__parser_common__pParser p, tmodc__lexer__Lexer__TToken ident_token)
 {
     assert(p != nil); /* precondition */
-    tmodc__node__pNode call = tmodc__node__node_create(((*p)).arena, tmodc__node__NODE_CALL, ident_token);
+    tmodc__node__pNode call = tmodc__node__node_create(((*p)).arena, 53, ident_token);
     (((*call)).call).name = (ident_token).start;
     (((*call)).call).name_len = (ident_token).length;
     (((*call)).call).method_owner = nil;
@@ -811,7 +846,7 @@ tmodc__node__pNode tmodc__parser__expression__parse_array_literal(tmodc__parser_
     tmodc__lexer__Lexer__TToken open_token = ((*p)).current;
     tmodc__node__pNode lit = nil;
     tmodc__parser__parser_common__advance(p);
-    lit = tmodc__node__node_create(((*p)).arena, tmodc__node__NODE_ARRAY_LITERAL, open_token);
+    lit = tmodc__node__node_create(((*p)).arena, 21, open_token);
     (((*lit)).array_literal).elements = nil;
     (((*lit)).array_literal).count = 0;
     (((*lit)).array_literal).capacity = 0;
@@ -871,7 +906,7 @@ tmodc__node__pNode tmodc__parser__expression__parse_array_index(tmodc__parser__p
         }
     }
     tmodc__parser__parser_common__consume(p, tmodc__lexer__Lexer__TOK_RBRACKET, "parse_array_index: expected ']' after array index");
-    n = tmodc__node__node_create(((*p)).arena, tmodc__node__NODE_ARRAY_INDEX, bracket);
+    n = tmodc__node__node_create(((*p)).arena, 22, bracket);
     (((*n)).array_index).array_ = left;
     (((*n)).array_index).index = index_expr;
     (((*n)).array_index).range_end = range_end;
