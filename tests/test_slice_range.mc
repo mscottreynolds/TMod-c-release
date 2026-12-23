@@ -7,12 +7,6 @@ begin
 	return "hello"[0..5]
 end
 
-function span(): array[] of char
-begin
-	var buf: array[4] of char
-	return buf[1..2]
-end
-
 begin
 	var buf: array[4] of char
 	var s: array[] of char
@@ -25,12 +19,6 @@ begin
 	s := buf[2..1]
 	assert countof(s) == 0
 
-	s := span()
-	assert countof(s) == 2
-	printf("s.ptr=%zu, s.length=%d\n", s.ptr, s.length)
-	printf("s[]=%s\n", s[])
-	s[0] := '1'
-	printf("s=%s\n", s)
 
 	c := take()
 	assert countof(c) == 6

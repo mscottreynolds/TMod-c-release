@@ -59,7 +59,7 @@ import CodegenContext, codegen_common_proc_or_func, ctx_push, codegen_common_exp
     codegen_type_order_skip, codegen_type_order_after_type, codegen_type_order_check,
     codegen_stmt_range_decls, codegen_unit_has_range, codegen_emit_range_helper,
     codegen_emit_slice_typedefs, codegen_slice_value_item, codegen_emit_slice_type_name,
-    codegen_try_emit_slice_pack,
+    codegen_try_emit_slice_pack, codegen_try_emit_fixed_array,
     from tmodc.codegen.codegen_common
 import codegen_dbc_emit_invariants, codegen_dbc_emit_ensures_to_func,
     codegen_dbc_emit_invariants_to_loop, codegen_dbc_emit_requires, 
@@ -804,7 +804,8 @@ begin
     elsif ctx.ast <> nil and ctx.ast.kind == NODE_PROGRAM then
         ret_type := ctx.ast.program_decl.return_type
     end
-    if not codegen_try_emit_slice_pack(n.ret.expr, ret_type, ctx) then
+    if not codegen_try_emit_slice_pack(n.ret.expr, ret_type, ctx) and
+            not codegen_try_emit_fixed_array(n.ret.expr, ret_type, ctx) then
         codegen_common_expr(n.ret.expr, ctx)
     end
 end codegen_c_emit_return_expr
@@ -1399,6 +1400,7 @@ begin
                         item.var_item.item_type <> nil and
                         item.var_item.item_type.is_array and
                         item.var_item.item_type.element_type <> nil and
+                        not codegen_slice_value_item(item) and
                         not item.var_item.item_type.is_pointer then
                     if n.kind == NODE_CONST_DECL or n.var_decl.is_static or
                             ctx.parent_node == nil then
@@ -1410,7 +1412,10 @@ begin
                 elsif not n.var_decl.is_extern then
                     if item.var_item.initializer <> nil then
                         dynbuf_append(ctx.out, " = ")
-                        codegen_common_expr(item.var_item.initializer, ctx)
+                        if not codegen_try_emit_fixed_array(item.var_item.initializer,
+                                item.var_item.item_type, ctx) then
+                            codegen_common_expr(item.var_item.initializer, ctx)
+                        end
                     else
                         // Zero-initialize structs/arrays by defualt (common pattern)
                         // another safe fallback

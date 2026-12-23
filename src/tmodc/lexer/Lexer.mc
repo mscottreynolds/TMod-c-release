@@ -60,6 +60,7 @@ export type TokenKind = enum
 	TOK_NOT_EQ,		// !=   (also supports <> via grammar)
 	TOK_DOT,		// .
 	TOK_DOT_DOT,	// ..
+	TOK_DOT_DOT_LT,	// ..<
 	TOK_DOT_DOT_DOT,// ... last formal (C varargs pass-through)
 	TOK_NOT,		// !
 	TOK_POWER,		// ** (Mod-c exponentiation)
@@ -914,6 +915,8 @@ begin
 			if match(l, '.') then
 				if match(l, '.') then
 					return make_token_len(l, TOK_DOT_DOT_DOT, start, 3)
+				elsif match(l, '<') then
+					return make_token_len(l, TOK_DOT_DOT_LT, start, 3)
 				else
 					return make_token_len(l, TOK_DOT_DOT, start, 2)
 				end
@@ -997,6 +1000,7 @@ begin
 		case TOK_NOT_EQ:            return "!="
 		case TOK_DOT:               return "."
 		case TOK_DOT_DOT:           return ".."
+		case TOK_DOT_DOT_LT:		return "..<"
 		case TOK_DOT_DOT_DOT:       return "..."
 		case TOK_NOT:               return "!"
 		case TOK_POWER:             return "**"

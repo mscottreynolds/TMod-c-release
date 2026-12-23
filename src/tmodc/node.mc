@@ -51,7 +51,7 @@ export type NodeKind = enum
 	NODE_IMPORT_ITEM,		// one qualident [AS ident] in the list
 	NODE_STRUCT_DECL,		// STRUCT identifier [EXTENDS type] { ... }
 	NODE_FIELD_DECL,
-	NODE_METHOD_TYPE,		// PROCEDURE / FUNCTION ty pe (for use in TYPE declarations, params, etc.)
+	NODE_METHOD_TYPE,		// PROCEDURE / FUNCTION type (for use in TYPE declarations, params, etc.)
 	NODE_ARRAY_TYPE,		// array type: array[Size] of ElementType or array_of_T[N]
 	NODE_ARRAY_LITERAL,		// { expr, expr, ... }
 	NODE_ARRAY_INDEX,		// designator [ index-expr ]
@@ -108,7 +108,7 @@ export type TSwitchCase = struct
 	labels: 			^pNode 		// array of const-expression nodes
 	label_count: 		size_t
 	label_capacity: 	size_t
-	body: 				^TNode		// statement-seqeunce for this arm
+	body: 				^TNode		// statement-sequence for this arm
 end
 export type pSwitchCase = ^TSwitchCase
 export type array_of_SwitchCase = ^pSwitchCase
@@ -203,9 +203,9 @@ end
 export type TFieldDecl = struct
 	name: const ^char
 	name_len: 		size_t
-	field_type: 	^TType 		// may be nil if ommited
+	field_type: 	^TType 		// may be nil if omitted
 	initializer: 	^TNode 		// optional = const-expression
-	nested: 		^TNode 		// anonymouse UNION body; name is nil
+	nested: 		^TNode 		// anonymous UNION body; name is nil
 end
 
 (** Method / Procedure type (e.g. TYPE Compare = PROCEDURE(a: T): integer) *)
@@ -479,7 +479,7 @@ export type TCall = struct
 	base_depth:			size_t 			// EXTENDS: ".base" hops after peel (0 = owner type)
 	slice_arg: 			^int 			// parallel to args; nil if no slice formal.
 										// 0 - none, -2 = pass _length, -3 bracket range, -4 slice value, 
-										// >0 folded count
+										// -5 folded count 0, >0 folded count
 	receiver_slice: 	int 			// same encoding for the instance receiver
 	slice_temp: 		int 			// >0: this call is stored in __tmpc_svN before a slice formal
 	is_infix: 			bool 			// written p name q, not p.name(q)
@@ -495,6 +495,8 @@ export type TArrayIndex = struct
 	range_id: 		int 		// >0 when a slice formal accepted this range
 	base_slice: 	bool 		// base lowers to the slice struct; emit .ptr
 	slice_result: 	bool 		// this index expression is a slice struct
+	slice_temp:		int 		// >0: stored in __tmc_svN before .ptr and .length
+	slice_elem: 	^TType 		// element of that stored slice
 end
 
 (** Field access *)
@@ -505,6 +507,8 @@ export type TFieldAccess = struct
 	base_depth: 	size_t 		// EXTENDS: number of ".base" before field (0 = own/synthetic)
 	auto_deref: 	bool 		// Oberron p.x: left is ^T; emit (*(p)).field
 	is_slice_value: bool 		// ield lowers to the slice struct
+	slice_temp:		int 		// >0: stored in __tmc_svN before .ptr and .length
+	slice_elem: 	^TType 		// element of that stored slice
 end
 
 (** Expression statement *)
@@ -634,6 +638,9 @@ export type TSymbol = struct
 	c_name_len:			size_t
 	mh_name:			const ^char 	// .mh spelling whne AS renmaed it. nil => name
 	mh_name_len:		size_t
+	slice_local: 		bool 			// slice points into an automatic object
+	slice_from_formal:	bool 			// slice was copied from a formal of this body
+	slice_escapes: 		bool 			// body stores a slice formal outside that body
 end
 
 export type pTSymbol		= ^TSymbol
@@ -665,6 +672,9 @@ begin
 	s^.c_name_len 			:= 0
 	s^.mh_name 				:= nil
 	s^.mh_name_len 			:= 0
+	s^.slice_local 			:= false
+	s^.slice_from_formal 	:= false
+	s^.slice_escapes 		:= false
 
 	return s
 end

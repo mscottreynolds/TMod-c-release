@@ -95,7 +95,7 @@ const MAX_MC_INPUTS = 512
 
 
 (* ================================================== *)
-(* Some helper functions for dealing with file nmaes. *)
+(* Some helper functions for dealing with file names. *)
 (* ================================================== *)
 
 

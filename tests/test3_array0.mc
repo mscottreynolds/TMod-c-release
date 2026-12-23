@@ -1,11 +1,11 @@
 program test3_array0()
 
-procedure take(s: char[])
-begin
-end
+
+const nums: array[4] of integer = { 1, 2, 3, 4 }
 
 begin
-	var z: array[0] of char
-	take(z)
+	var s: integer[]
+
+	s := nums
 end
 

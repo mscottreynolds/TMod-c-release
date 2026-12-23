@@ -117,7 +117,7 @@ type TMethodChainHit = struct
 end
 
 
-(* One switch label alreayd accepted. Character literals keep their token text. *)
+(* One switch label already accepted. Character literals keep their token text. *)
 type SwitchSeen = struct
 	value: 		integer
 	is_char:	bool
@@ -137,6 +137,7 @@ const MAX_REC_GRAPH = 256
 type TRecGraph = struct
 	decl: 			array[MAX_REC_GRAPH] of pNode
 	count: 			size_t
+	ctx: 			pTSemanticContext 		// set only while checking slice calls
 	entry: 			pNode
 	filling: 		bool
 	edge_to: 		^size_t
@@ -1307,6 +1308,22 @@ end semantic_expr_is_slice_struct
 
 
 (*
+ * Call, through parentheses, whose result is the slice struct.
+ * A formal is not this. The C parameter is already the pointer.
+ *)
+function semantic_call_base_is_slice(ctx: pTSemanticContext, e: pNode): bool
+begin
+	while e <> nil and e^.kind == NODE_PAREN do
+		e := e^.paren.expr
+	end
+	if e == nil or e^.kind <> NODE_CALL then
+		return false
+	end
+	return semantic_slice_value_type(semantic_type_of_expr(ctx, e)) <> nil
+end semantic_call_base_is_slice
+
+
+(*
  * Slice value that lowers to the named struct.
  * Nil for a formal's pointer-to-array, a fixed array, and a slice
  * nested more than one level.
@@ -1358,6 +1375,7 @@ end semantic_slice_value_expr
 (*
  * a[i..]] copied into a slice value. Sets range_id so the range is kept.
  * A const base matches a const element. A mutable base matches a plain element.
+ * A slice value is a base. The address is that value's pointer
  *)
 function semantic_accept_range_value(ctx: pTSemanticContext, dest: pTType, expr: pNode): bool
 begin
@@ -1374,10 +1392,6 @@ begin
 	end
 	if dest == nil or dest^.element_type == nil then
 		return false
-	end
-	if semantic_expr_is_slice_struct(rng^.array_index.array_) then
-		semantic_error_at(rng,
-			"semantic_accept_range_value: index of a slice value is not implemented")
 	end
 	elem := semantic_range_element(ctx, rng^.array_index.array_)
 	if elem == nil then
@@ -1466,9 +1480,453 @@ end semantic_forbid_slice_const_write
 
 
 (*
- * := and return copy the struct. A formal packs into that struct.
+ * array[n] of T, including N = 0. A name, through parentheses.
+ * var, let, const, or a formal. NOt a field, an index, ^T, string, or array[*]
  *)
-procedure semantic_require_slice_copy(ctx: pTSemanticContext, dest: pTType, expr: pNode)
+function semantic_fixed_array_name(e: pNode): pNode
+begin
+	var sym: pTSymbol = nil
+
+	while e <> nil and e^.kind == NODE_PAREN do
+		e := e^.paren.expr
+	end
+	if e == nil or e^.kind <> NODE_IDENT or e^.resolved_sym == nil then
+		return nil
+	end
+	sym := e^.resolved_sym
+	if sym^.kind <> SYM_KIND_VAR and sym^.kind <> SYM_KIND_LET and
+			sym^.kind <> SYM_KIND_CONST and sym^.kind <> SYM_KIND_PARAM then
+		return nil
+	end
+	if semantic_fixed_array_count(sym^.symbol_type) < 0 then
+		return nil
+	end
+	return e
+end semantic_fixed_array_name
+
+
+(*
+ * Copy that name into a slice. A const array matches array[] of const T.
+ *)
+function semantic_accept_fixed_array(ctx: pTSemanticContext, dest: pTType,
+		expr: pNode): bool
+begin
+	var id: pNode = nil
+	var view: pTType = nil
+	var elem: pTType = nil
+	var base_const: bool = false
+
+	id := semantic_fixed_array_name(expr)
+	if id == nil or dest == nil or dest^.element_type == nil then
+		return false
+	end
+	view := semantic_array_param_view(id^.resolved_sym^.symbol_type)
+	if view == nil or view^.element_type == nil then
+		return false
+	end
+	elem := view^.element_type
+	if view^.is_const and not elem^.is_const then
+		elem := type_copy_shell(ctx^.arena, elem)
+		elem^.is_const := true
+	end
+	if not semantic_range_elem_match(ctx, elem, dest^.element_type) then
+		semantic_error_at(expr,
+			"semantic_accept_fixed_array: array element does not match this slice")
+	end
+	base_const := semantic_range_base_const(id, elem)
+	if base_const and not dest^.element_type^.is_const then
+		semantic_error_at(expr,
+			"semantic_accept_fixed_array: const array requires a const slice")
+	end
+	if not base_const and dest^.element_type^.is_const then
+		semantic_error_at(expr,
+			"semantic_accept_fixed_array: mutable array cannot match a const slice")
+	end
+	return true
+end semantic_accept_fixed_array
+
+
+(*
+ * := and return copy the struct. A formal packs into that struct.
+ * A whole array[N] of T builds { name, N }
+ * A copy that outlives its storage is rejected. A returned local is rejected.
+ * A formal stored outside its procedure is rejected at the call.
+ *)
+
+
+(* 
+ * True when this symbol is not in the unit scope.
+ * A formal is local. A file-scope name is not.
+ *)
+function semantic_symbol_is_local(ctx: pTSemanticContext, sym: pTSymbol): bool
+begin
+	var table: pTSymbolTable = nil
+	var found: pTSymbol = nil
+
+	if ctx == nil or sym == nil or sym^.name == nil or sym^.name_len == 0 then
+		return false
+	end
+	table := ctx^.scope
+	while table <> nil and table^.parent <> nil do
+		table := table^.parent
+	end
+	found := symtab_lookup_current(table, sym^.name, sym^.name_len)
+	if found == sym then
+		return false
+	end
+	return true
+end seantic_symbol_is_local
+
+
+(*
+ * The slice storage is an automatic array of this function.
+ * A marked slice carries that fact. A formal does not, until it is reseated.
+ * A call does when any argument, including the receiver, does.
+ *)
+recursive function semantic_slice_points_local(ctx: pTSemanticContext, e: pNode): bool
+begin
+	var sym: pTSymbol = nil
+	var i: size_t = 0
+
+	while e <> nil and e^.kind == NODE_PAREN do
+		e := e^.paren.expr
+	end
+	if e == nil then
+		return false
+	end
+	if e^.kind == NODE_IDENT then
+		sym := e^.resolved_sym
+		if sym == nil then
+			return false
+		end
+		if sym^.slice_local then
+			return true
+		end
+		if sym^.kind == SYM_KIND_PARAM then
+			return false
+		end
+		if sym^.kind <> SYM_KIND_VAR and sym^.kind <> SYM_KIND_LET and
+				sym^.kind <> SYM_KIND_CONST then
+			return false
+		end
+		if semantic_fixed_array_count(sym^.symbol_type) < 0 then
+			return false
+		end
+		if semantic_fixed_array_count(sym^.symbol_type) < 0 then
+			return false
+		end
+		return semantic_symbol_is_local(ctx, sym)
+	end
+	if e^.kind == NODE_ARRAY_INDEX and e^.array_index.range_end <> nil then
+		return semantic_slice_points_local(ctx, e^.array_index.array_)
+	end
+	if e^.kind == NODE_CALL then
+		if semantic_slice_points_local(ctx, e^.call.receiver_expr) then
+			return true
+		end
+		if e^.call.argc > 0 and e^.call.args <> nil then
+			for i := 1 to e^.call.argc do
+				if semantic_slice_points_local(ctx, e^.call.args[i - 1]) then
+					return true
+				end
+			end
+		end
+		return false
+	end
+	return false
+end semantic_slice_points_local
+
+
+(*
+ * Scope that defines this symbol, walking outward from the current block.
+ *)
+function semantic_symbol_scope(ctx: pTSemanticContext, sym: pTSymbol): pTSymbolTable
+begin
+	var table: pTSymbolTable = nil
+	var found: pTSymbol = nil
+
+	if ctx == nil or sym == nil or sym^.name == nil or sym^.name_len == 0 then
+		return nil
+	end
+	table := ctx^.scope
+	while table <> nil do
+		found := symtab_lookup_current(table, sym^.name, sym^.name_len)
+		if found == sym then
+			return table
+		end
+		table := table^.parent
+	end
+	return nil
+end semantic_symbol_scope
+
+
+(*
+ * True when outer is a strict ancestor of inner.
+ *)
+function semantic_scope_encloses(outer: pTSymbolTable, inner: pTSymbolTable): bool
+begin
+	var table: pTSymbolTable = nil
+
+	if outer == nil or inner == nil then
+		return false
+	end
+	table := inner^.parent
+	while table <> nil do
+		if table == outer then
+			return true
+		end
+		table := table^.parent
+	end
+	return false
+end semantic_scope_encloses
+
+
+(*
+ * The shorter-lived of two scopes. Nil is the absent one.
+ *)
+function semantic_narrower_scope(a: pTSymbolTable, b: pTSymbolTable): pTSymbolTable
+begin
+	if a == nil then
+		return b
+	end
+	if b == nil then
+		return a
+	end
+	if semantic_scope_encloses(a, b) then
+		return b
+	end
+	return a
+end semantic_narrower_scope
+
+
+(*
+ * Defining scope of the automatic array this slice names.
+ * Nil when the value does not point at one.
+ *)
+recursive function semantic_slice_source_scope(ctx: pTSemanticContext, e: pNode): pTSymbolTable
+begin
+	var sym: pTSymbol = nil
+	var found: pTSymbolTable = nil
+	var inner: pTSymbolTable = nil
+	var i: size_t = 0
+
+	while e <> nil and e^.kind == NODE_PAREN do
+		e := e^.paren.expr
+	end
+	if e == nil then
+		return nil
+	end
+	if e^.kind == NODE_IDENT then
+		sym := e^.resolved_sym
+		if sym == nil then
+			return nil
+		end
+		if sym^.slice_local then
+			return semantic_symbol_scope(ctx, sym)
+		end
+		if sym^.kind == SYM_KIND_PARAM then
+			return nil
+		end
+		if sym^.kind <> SYM_KIND_VAR and sym^.kind <> SYM_KIND_LET and
+				sym^.kind <> SYM_KIND_CONST then
+			return nil
+		end
+		if semantic_fixed_array_count(sym^.symbol_type) < 0 then
+			return nil
+		end
+		if not semantic_symbol_is_local(ctx, sym) then
+			return nil
+		end
+		return semantic_symbol_scope(ctx, sym)
+	end
+	if e^.kind == NODE_ARRAY_INDEX and e^.array_index.range_end <> nil then
+		return semantic_slice_source_scope(ctx, e^.array_index.array_)
+	end
+	if e^.kind == NODE_CALL then
+		found := semantic_slice_source_scope(ctx, e^.call.receiver_expr)
+		if e^.call.argc > 0 and e^.call.args <> nil then
+			for i := 1 to e^.call.argc do
+				inner := semantic_slice_source_scope(ctx, e^.call.args[i - 1])
+				found := semantic_narrower_scope(found, inner)
+			end
+		end
+		return found
+	end
+	return nil
+end semantic_slice_source_scope
+
+
+(*
+ * True when the value was copied from a formal of this body.
+ * A fixed array formal and a slice formal both count.
+ *)
+recursive function semantic_slice_points_formal(ctx: pTSemanticContext, e: pNode): bool
+begin
+	var sym: pTSymbol = nil
+
+	while e <> nil and e^.kind == NODE_PAREN do
+		e := e^.paren.expr
+	end
+	if e == nil then
+		return false
+	end
+	if e^.kind == NODE_IDENT then
+		sym := e^.resolved_sym
+		if sym == nil then
+			return false
+		end
+		if sym^.slice_from_formal then
+			return true
+		end
+		if sym^.kind <> SYM_KIND_PARAM then
+			return false
+		end
+		if semantic_fixed_array_count(sym^.symbol_type) >= 0 then
+			return true
+		end
+		if semantic_slice_value_type(sym^.symbol_type) <> nil then
+			return true
+		end
+		if semantic_type_is_open_slice(sym^.symbol_type) then
+			return true
+		end
+		return false
+	end
+	if e^.kind == NODE_ARRAY_INDEX and e^.array_index.range_end <> nil then
+		return semantic_slice_points_formal(ctx, e^.array_index.array_)
+	end
+	return false
+end semantic_slice_points_formal
+
+
+(*
+ * Function body scope: the child of the unit scope.
+ *)
+function semantic_proc_body_scope(ctx: pTSemanticContext): pTSymbolTable
+begin
+	var table: pTSymbolTable = nil
+
+	if ctx == nil then
+		return nil
+	end
+	table := ctx^.scope
+	while table <> nil and table^.parent <> nil and table^.parent^.parent <> nil do
+		table := table^.parent
+	end
+	return table
+end semantic_proc_body_scope
+
+
+(*
+ * The procedure symbol for the body being analzyed.
+ *)
+function semantic_enclosing_proc_sym(ctx: pTSemanticContext): pTSymbol
+begin
+	var decl: pNode = nil
+	var table: pTSymbolTable = nil
+	var sym: pTSymbol = nil
+	var i: size_t = 0
+
+	if ctx == nil then
+		return nil
+	end
+	decl := ctx^.enclosing_func
+	if decl == nil then
+		return nil
+	end
+	if decl^.kind <> NODE_PROC_DECL and decl^.kind <> NODE_FUNC_DECL then
+		return nil
+	end
+	table := ctx^.scope
+	while table <> nil and table^.parent <> nil do
+		table := table^.parent
+	end
+	if table == nil then
+		return nil
+	end
+	for i := 1 to table^.count do
+		sym := table^.symbols[i - 1]
+		if sym <> nil and sym^.decl == decl then
+			return sym
+		end
+	end
+	return nil
+end semantic_enclosing_proc_sym
+
+
+procedure semantic_mark_slice_escape(ctx: pTSemanticContext)
+begin
+	var sym: pTSymbol = nil
+
+	sym := semantic_enclosing_proc_sym(ctx)
+	if sym <> nil then
+		sym^.slice_escapes := true
+	end
+end semantic_mark_slice_escape
+
+
+(*
+ * Slice variable or formal on the left of :=. A field is nil.
+ *)
+function semantic_slice_dest_sym(e: pNode): pTSymbol
+begin
+	var sym: pTSymbol = nil
+
+	while e <> nil and e^.kind == NODE_PAREN do
+		e := e^.paren.expr
+	end
+	if e == nil or e^.kind <> NODE_IDENT or e^.resolved_sym == nil then
+		return nil
+	end
+	sym := e^.resolved_sym
+	if sym^.kind <> SYM_KIND_VAR and sym^.kind <> SYM_KIND_LET and
+			sym^.kind <> SYM_KIND_CONST and sym^.kind <> SYM_KIND_PARAM then
+		return nil
+	end
+	return sym
+end semantic_slice_dest_sym
+
+
+procedure semantic_note_slice_lifetime(ctx: pTSemanticContext, expr: pNode,
+		outlives: bool, dest_sym: pTSymbol)
+begin
+	var local: bool = false
+	var formal: bool = false
+	var src_scope: pTSymbolTable = nil
+	var dest_scope: pTSymbolTable = nil
+	var body: pTSymbolTable = nil
+
+	local := semantic_slice_points_local(ctx, expr)
+	formal := semantic_slice_points_formal(ctx, expr)
+	if outlives and local then
+		semantic_error_at(expr,
+			"semantic_note_slice_lifetime: slice of a local outlives that local")
+	end
+	if dest_sym <> nil and local then
+		dest_scope := semantic_symbol_scope(ctx, dest_sym)
+		src_scope := semantic_slice_source_scope(ctx, expr)
+		if semantic_scope_encloses(dest_scope, src_scope) then
+			semantic_error_at(expr, 
+				"semantic_note_slice_lifetime: slice of a local outlives that local")
+		end
+	end
+	if dest_sym <> nil and formal then
+		dest_scope := semantic_symbol_scope(ctx, dest_sym)
+		body := semantic_proc_body_scope(ctx)
+		if semantic_scope_encloses(dest_scope, body) then
+			semantic_mark_slice_escape(ctx)
+			formal := false
+		end
+	end
+	if dest_sym <> nil then
+		dest_sym^.slice_local := local
+		dest_sym^.slice_from_formal := formal
+	end
+end semantic_note_slice_lifetime
+
+
+procedure semantic_require_slice_copy(ctx: pTSemanticContext, dest: pTType, 
+		expr: pNode, outlives: bool, dest_sym: pTSymbol)
 begin
 	var expect: pTType = nil
 	var actual: pTType = nil
@@ -1478,6 +1936,11 @@ begin
 		return
 	end
 	if semantic_accept_range_value(ctx, expect, expr) then
+		semantic_note_slice_lifetime(ctx, expr, outlives, dest_sym)
+		return
+	end
+	if semantic_accept_fixed_array(ctx, expect, expr) then
+		semantic_note_slice_lifetime(ctx, expr, outlives, dest_sym)
 		return
 	end
 	if not semantic_slice_value_expr(ctx, expr) then
@@ -1489,6 +1952,7 @@ begin
 		semantic_error_at(expr,
 			"semantic_resolve_stmt: slice value types differ")
 	end
+	semantic_note_slice_lifetime(ctx, expr, outlives, dest_sym)
 end semantic_require_slice_copy
 
 
@@ -1594,7 +2058,7 @@ begin
 	end
 	if ty^.is_array and ty^.element_type <> nil then
 		elem := ty^.element_type
-		if ty^.is_const and not elem^.is_const then
+		if ty^.is_const and not ty^.is_slice and not elem^.is_const then
 			elem := type_copy_shell(ctx^.arena, elem)
 			elem^.is_const := true
 		end
@@ -1606,7 +2070,8 @@ end semanitc_range_element
 
 (*
  * True when the indexed object is const. A CONST formal and a CONST
- * variable count. LET does not.
+ * variable count. LET does not. A slice value does not: const on that 
+ * value freezes the pointer and the count, not the elements.
  *)
 function semantic_range_base_const(base: pNode, elem: pTType): bool
 begin
@@ -1618,6 +2083,9 @@ begin
 	end
 	if base <> nil and base^.kind == NODE_LITERAL and base^.token.kind == TOK_STRING then
 		return true
+	end
+	if semantic_expr_is_slice_struct(base) then
+		return false
 	end
 	while d <> nil do
 		if d^.kind == NODE_PAREN then
@@ -1724,6 +2192,32 @@ end semantic_note_range
 
 
 (*
+ * A field or an index stored once before .ptr and .length.
+ * A bare name has no call, so it stays s.ptr and s.length.
+ *)
+procedure semantic_note_slice_temp(ctx: pTSemanticContext, n: pNode, elem: pTType)
+begin
+	while n <> nil and n^.kind == NODE_PAREN do
+		n := n^.paren.expr
+	end
+	if n == nil or elem == nil or n^.kind == NODE_IDENT then
+		return
+	end
+	inc(ctx^.range_seq)
+	if n^.kind == NODE_FIELD_ACCESS then
+		n^.field_access.slice_temp := ctx^.range_seq
+		n^.field_access.slice_elem := elem
+		return
+	end
+	if n^.kind == NODE_ARRAY_INDEX then
+		n^.array_index.slice_temp := ctx^.range_seq
+		n^.array_index.slice_elem := elem
+		return
+	end
+end semantic_note_slice_temp
+
+
+(*
  * a[i..j] passed to an open-array formal. Stamp -3. The length is not a 
  * folded int: 0 must still be passed, and a variable length is an expression.
  *)
@@ -1775,6 +2269,7 @@ end semantic_reject_bare_ranges
  * Formal is an open-array slice. A non-slice leaves the slot at 0.
  * Positive stamp: folded bound. -2: the actual is a slice formal.
  * -3: bracket range. -4: a slice variable or a slice field. The length is .length.
+ * -5: folded count 0. Stamp 0 means no length argument.
  *)
 procedure semantic_bind_slice_actual(ctx: pTSemanticContext, formal: pNode,
 		actual: pNode, slot: ^int)
@@ -1813,6 +2308,10 @@ begin
 		slot^ := n
 		return
 	end
+	if n == 0 then
+		slot^ := -5
+		return
+	end
 	sp := semantic_bare_slice_param(counted)
 	if sp <> nil then
 		slot^ := -2
@@ -1833,6 +2332,7 @@ begin
 			semantic_error_at(actual,
 				"semantic_bind_slice_actual: const slice value requires a const slice")
 		end
+		semantic_note_slice_temp(ctx, counted, view^.element_type)
 		slot^ := -4
 		return
 	end
@@ -1894,6 +2394,9 @@ begin
 				return n^.resolved_sym^.symbol_type
 			end
 			ety := semantic_type_of_designator(ctx, n^.field_access.record_)
+			if ety == nil then
+				ety := semantic_type_of_expr(ctx, n^.field_access.record_)
+			end
 			st := semantic_struct_body_of_type(ctx, ety)
 			if st == nil then
 				return nil
@@ -1923,6 +2426,9 @@ begin
 				var view: pTType = nil
 
 				ety := semantic_type_of_designator(ctx, n^.array_index.array_)
+				if ety == nil then
+					ety := semantic_type_of_expr(ctx, n^.array_index.array_)
+				end
 				view := semantic_array_param_view(ety)
 				if view == nil or not view^.is_slice or view^.element_type == nil or
 						not semantic_slice_ptr_base(n^.array_index.array_) then
@@ -1931,6 +2437,9 @@ begin
 				return semantic_pointer_to_element(ctx, view^.element_type)
 			end
 			ety := semantic_type_of_designator(ctx, n^.array_index.array_)
+			if ety == nil then
+				ety := semantic_type_of_expr(ctx, n^.array_index.array_)
+			end
 			if ety == nil then
 				return nil
 			end
@@ -6032,7 +6541,8 @@ begin
 
 		case NODE_ARRAY_INDEX:
 			semantic_resolve_expr(ctx, n^.array_index.array_)
-			if semantic_expr_is_slice_struct(n^.array_index.array_) then
+			if semantic_expr_is_slice_struct(n^.array_index.array_) or
+					semantic_call_base_is_slice(ctx, n^.array_index.array_) then
 				var ity: pTType = nil
 
 				n^.array_index.base_slice := true
@@ -6340,6 +6850,7 @@ begin
 	for i := 1 to count do
 		let item: pNode = items[i-1]
 		var set_ctor: bool = false
+		var init_local: bool = false
 
 		if item == nil or item^.var_item.name == nil or item^.var_item.name_len == 0 then
 			semantic_error_at(decl, "semantic_register_var_decl: declaration item has no name")
@@ -6387,13 +6898,35 @@ begin
 				semantic_error_at(item, "semantic_require_same_set: set types differ")
 			end
 		end
+		if item^.var_item.initializer <> nil then
+			var slice_view: pTType = nil
+
+			slice_view := semantic_slice_value_type(item^.var_item.item_type)
+			if slice_view <> nil and
+					semantic_fixed_array_name(item^.var_item.initializer) <> nil then
+				(semantic_accept_fixed_array(ctx, slice_view,
+					item^.var_item.initializer))
+				init_local := semantic_slice_points_local(ctx,
+					item^.var_item.initializer)
+			end
+		end
 
 		if decl^.kind == NODE_VAR_DECL and decl^.var_decl.is_extern then
-			semantic_define_or_refine(ctx, kind, item^.var_item.name, item^.var_item.name_len,	\
+			semantic_define_or_refine(ctx, kind, item^.var_item.name, item^.var_item.name_len,
 				item^.var_item.item_type, item, is_exported)
 		else
-			semantic_define(ctx, kind, item^.var_item.name, item^.var_item.name_len, 		\
+			semantic_define(ctx, kind, item^.var_item.name, item^.var_item.name_len,
 				item^.var_item.item_type, item, is_exported)
+		end
+
+		if init_local then
+			var lsym: pTSymbol = nil
+
+			lsym := symtab_lookup_current(ctx^.scope, item^.var_item.name,
+				item^.var_item.name_len)
+			if lsym <> nil then
+				lsym^.slice_local := true
+			end
 		end
 
 		// Fold compile-time CONST values (needed for array[LIMIT], case, etc.)
@@ -6644,7 +7177,8 @@ begin
 					if n^.binary.op <> TOK_COLON_EQ then
 						semantic_error_at(n, "semantic_resolve_stmt: slice value assignment is :=")
 					end
-					semantic_require_slice_copy(ctx, lhs_ty, n^.binary.right)
+					semantic_require_slice_copy(ctx, lhs_ty, n^.binary.right,
+						false, semantic_slice_dest_sym(n^.binary.left))
 				end
 			end
 
@@ -6730,7 +7264,7 @@ begin
 					end
 					semantic_maybe_upcast(ctx, n^.ret.expr, ret_ty)
 					semantic_require_same_set(ctx, ret_ty, n^.ret.expr, n^.ret.expr)
-					semantic_require_slice_copy(ctx, ret_ty, n^.ret.expr)
+					semantic_require_slice_copy(ctx, ret_ty, n^.ret.expr, true, nil)
 				end
 			end
 
@@ -7147,6 +7681,9 @@ begin
 
 	switch n^.kind of
 		case NODE_CALL:
+			if g^.ctx <> nil then
+				semantic_note_slice_call(g^.ctx, n)
+			end
 			semantic_rec_walk(g, caller, n^.call.receiver_expr)
 			semantic_rec_walk(g, caller, n^.call.callee_expr)
 			for i := 1 to n^.call.argc do
@@ -7431,6 +7968,7 @@ begin
 	g.count := 0
 	g.entry := unit_entry
 	g.filling := false
+	g.ctx := nil
 	g.edge_to := nil
 	g.edge_at := nil
 	g.edge_n := 0
@@ -7485,6 +8023,60 @@ begin
 		end
 	end
 end semantic_check_mutual
+
+
+(*
+ * A call of a procedure that stored a slice formal outside its body.
+ * A local argument is the same lifetime error.
+ *)
+procedure semantic_note_slice_call(ctx: pTSemanticContext, call: pNode)
+begin
+	var sym: pTSymbol = nil
+	var i: size_t = 0
+
+	if call == nil or call^.kind <> NODE_CALL or ctx == nil then
+		return
+	end
+	sym := call^.resolved_sym
+	if sym == nil or not sym^.slice_escapes then
+		return
+	end
+	if call^.call.argc > 0 and call^.call.args <> nil then
+		for i := 1 to call^.call.argc do
+			if semantic_slice_points_local(ctx, call^.call.args[i - 1]) then
+				semantic_error_at(call^.call.args[i - 1],
+					"semantic_note_slice_call: slice of a local outlives that local")
+			end
+		end
+	end
+end semantic_note_slice_call
+
+
+(*
+ * After every body has been analyzed. The mutual walk leaves ctx nil.
+ *)
+procedure semantic_check_slice_calls(ctx: pTSemanticContext, root: pNode)
+begin
+	var g: TRecGraph
+	var i: size_t = 0
+	var d: pNode = nil
+
+	if ctx == nil or root == nil or root^.kind <> NODE_PROGRAM then
+		return
+	end
+	g.count := 0
+	g.filling := false
+	g.ctx := ctx
+	for i := 1 to root^.program_decl.count do
+		d := root^.program_decl.decls[i - 1]
+		if d <> nil and
+				(d.kind == NODE_PROC_DECL or d^.kind == NODE_FUNC_DECL) and
+				d^.proc_decl.body <> nil then
+			semantic_rec_walk(@g, 0, d^.proc_decl.body)
+		end
+	end
+	semantic_rec_walk(@g, 0, root^.program_decl.block)
+end semantic_check_slice_calls
 
 
 (*
@@ -7662,6 +8254,7 @@ begin
 		ctx^.scope := saved
 	end
 	semantic_check_mutual(ctx, root, unit_entry)
+	semantic_check_slice_calls(ctx, root)
 end
 
 

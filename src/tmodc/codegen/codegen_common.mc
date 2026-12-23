@@ -617,7 +617,7 @@ end codegen_slice_value_view
 
 (**
  * True when this VAR, LET, or CONST Item lowers to the slice struct.
- * A brace list stays a C array. Any other initializer is not implemented.
+ * A brace list stays a C array. A whole array[N] is { name, N }.
  *)
 export function codegen_slice_value_item(item: const ^TNode): bool
 begin
@@ -634,6 +634,9 @@ begin
         if item.var_item.initializer^.kind == NODE_ARRAY_LITERAL and
                 (view.element_type == nil or not view.element_type.is_array) then
             return false
+        end
+        if codegen_fixed_array_ident(item.var_item.initializer) <> nil then
+            return true
         end
         fprintf(stderr, "codegen_slice_value_item: slice value initializer is not implemented\n")
         exit(1)
@@ -1207,6 +1210,126 @@ begin
 end codegen_try_emit_slice_pack
 
 
+(*
+ * Folded element count of a complete array, or -1.
+ * array[0] is 0. A slice, a pointer, and array[*] are -1.
+ *)
+function codegen_fixed_array_count(t: const ^TType): int
+begin
+    var view: const ^TType = nil
+
+    view := codegen_param_array_view(t)
+    if view == nil or view.is_pointer or view.is_slice or view.is_incomplete then
+        return -1
+    end
+    return view.array_size as int
+end codegen_fixed_array_count
+
+
+(*
+ * Whole array[N] of T. A name, through parentheses.
+ * var, let, const, or a formal.
+ *)
+function codegen_fixed_array_ident(n: const ^TNode): const ^TNode
+begin
+    var sym: const ^TSymbol = nil
+
+    while n <> nil and n.kind == NODE_PAREN do
+        n := n.paren.expr
+    end
+    if n == nil or n.kind <> NODE_IDENT or n.resolved_sym == nil then
+        return nil
+    end
+    sym := n.resolved_sym
+    if sym^.kind <> SYM_KIND_VAR and sym^.kind <> SYM_KIND_LET and
+            sym^.kind <> SYM_KIND_CONST and sym^.kind <> SYM_KIND_PARAM then
+        return nil
+    end
+    if codegen_fixed_array_count(sym^.symbol_type) < 0 then
+        return nil
+    end
+    return n
+end codegen_fixed_array_ident
+
+
+(**
+ * { name, N } for a whole array copied into a slice.
+ * Nil dest means the caller already knows the left side is a slice.
+ * The typedef name follows the source element. A CONST array is const.
+ *)
+export function codegen_try_emit_fixed_array(expr: const ^TNode, dest: const ^TType,
+        ctx: CodegenContext): bool
+begin
+    var id: const ^TNode = nil
+    var view: const ^TType = nil
+    var elem: TType
+    var n: int = 0
+    var buf: array[128] of char
+    var nlen: size_t = 0
+    var decl: const ^TNode = nil
+
+    if dest <> nil and codegen_slice_value_view(dest) == nil then
+        return false
+    end
+    id := codegen_fixed_array_ident(expr)
+    if id == nil or id.resolved_sym == nil then
+        return false
+    end
+    view := codegen_param_array_view(id.resolved_sym^.symbol_type)
+    if view == nil or view.element_type == nil then
+        return false
+    end
+    n := codegen_fixed_array_count(id.resolved_sym^.symbol_type)
+    memcpy(@elem, view.element_type, sizeof(TType))
+    if view.is_const then
+        elem.is_const := true
+    end
+    if id.resolved_sym^.kind == SYM_KIND_CONST then
+        elem.is_const := true
+    end
+    decl := id.resolved_sym^.decl
+    if id.resolved_sym^.kind == SYM_KIND_PARAM and decl <> nil and
+            decl.kind == NODE_PARAM and decl.param.is_const then
+        elem.is_const := true
+    end
+    nlen := codegen_slice_typedef_name(@elem, buf, sizeof(buf))
+    dynbuf_append(ctx.out, "(")
+    dynbuf_appendn(ctx.out, buf, nlen)
+    dynbuf_append(ctx.out, "){")
+    emit_let_ident(ctx.out, id)
+    dynbuf_append(ctx.out, ", ")
+    snprintf(buf, sizeof(buf), "((integer)%d)", n)
+    dynbuf_append(ctx.out, buf)
+    dynbuf_append(ctx.out, " }")
+    return true
+end codegen_try_emit_fixed_array
+
+
+(*
+ * >0 when this expression is stored in __tmc_svN.
+ * A call, a field, or an index. A bare name is 0.
+ *)
+function codegen_slice_temp_id(n: const ^TNode): int
+begin
+    while n <> nil and n.kind == NODE_PAREN do
+        n := n.paren.expr
+    end
+    if n == nil then
+        return 0
+    end
+    if n.kind == NODE_CALL and n.call.slice_temp > 0 then
+        return n.call.slice_temp
+    end
+    if n.kind == NODE_FIELD_ACCESS and n.field_access.slice_temp > 0 then
+        return n.field_access.slice_temp
+    end
+    if n.kind == NODE_ARRAY_INDEX and n.array_index.slice_temp > 0 then
+        return n.array_index.slice_temp
+    end
+    return 0
+end codegen_slice_temp_id
+
+
 recursive procedure codegen_emit_slice_value_member(actual: const ^TNode, member: const ^char,
         ctx: CodegenContext)
 begin
@@ -1216,13 +1339,13 @@ begin
     while call <> nil and call.kind == NODE_PAREN do
         call := call.paren.expr
     end
-    if call <> nil and call.kind == NODE_CALL and call.call.slice_temp > 0 then
+    if codegen_slice_temp_id(call) > 0 then
         if member == nil then
             fprintf(stderr, "codegen_emit_slice_value_member: slice value actual must be a variable\n")
             exit(1)
         end
         dynbuf_append(ctx.out, "__tmc_sv")
-        codegen_emit_range_num(ctx, call.call.slice_temp)
+        codegen_emit_range_num(ctx, codegen_slice_temp_id(call))
         dynbuf_append(ctx.out, member)
         return
     end
@@ -1305,12 +1428,17 @@ begin
     dynbuf_append(ctx.out, "__tmc_b")
     codegen_emit_range_num(ctx, id)
     dynbuf_append(ctx.out, " = (")
-    if rng.array_index.auto_deref then
-        dynbuf_append(ctx.out, "*(")
-    end
-    codegen_common_expr(rng.array_index.array_, ctx)
-    if rng.array_index.auto_deref then
-        dynbuf_append(ctx.out, ")")
+    if rng.array_index.base_slice then
+        codegen_common_expr(rng.array_index.array_, ctx)
+        dynbuf_append(ctx.out, ".ptr")
+    else
+        if rng.array_index.auto_deref then
+            dynbuf_append(ctx.out, "*(")
+        end
+        codegen_common_expr(rng.array_index.array_, ctx)
+        if rng.array_index.auto_deref then
+            dynbuf_append(ctx.out, ")")
+        end
     end
     dynbuf_append(ctx.out, "), __tmc_lo")
     codegen_emit_range_num(ctx, id)
@@ -1380,24 +1508,16 @@ end codegen_emit_range_value
 function codegen_call_has_slice_temp(n: const ^TNode): bool
 begin
     var i: size_t = 0
-    var d: const ^TNode = nil
+    // var d: const ^TNode = nil
 
     if n == nil or n.kind <> NODE_CALL then
         return false
     end
-    d := n.call.receiver_expr
-    while d <> nil and d.kind == NODE_PAREN do
-        d := d.paren.expr
-    end
-    if d <> nil and d.kind == NODE_CALL and d.call.slice_temp > 0 then
+    if codegen_slice_temp_id(n.call.receiver_expr) > 0 then
         return true
     end
     for i := 1 to n.call.argc do
-        d := n.call.args[i - 1]
-        while d <> nil and d.kind == NODE_PAREN do
-            d := d.paren.expr
-        end
-        if d <> nil and d.kind == NODE_CALL and d.call.slice_temp > 0 then
+        if codegen_slice_temp_id(n.call.args[i - 1]) > 0 then
             return true
         end
     end
@@ -1409,14 +1529,16 @@ recursive procedure codegen_emit_slice_temp_setups(n: const ^TNode, ctx: Codegen
 begin
     var i: size_t = 0
     var d: const ^TNode = nil
+    var id: int = 0
 
     d := n.call.receiver_expr
     while d <> nil and d.kind == NODE_PAREN do
         d := d.paren.expr
     end
-    if d <> nil and d.kind == NODE_CALL and d.call.slice_temp > 0 then
+    id := codegen_slice_temp_id(d)
+    if id > 0 then
         dynbuf_append(ctx.out, "__tmc_sv")
-        codegen_emit_range_num(ctx, d.call.slice_temp)
+        codegen_emit_range_num(ctx, id)
         dynbuf_append(ctx.out, " = ")
         codegen_common_expr(d, ctx)
         dynbuf_append(ctx.out, ", ")
@@ -1426,9 +1548,10 @@ begin
         while d <> nil and d.kind == NODE_PAREN do
             d := d.paren.expr
         end
-        if d <> nil and d.kind == NODE_CALL and d.call.slice_temp > 0 then
+        id := codegen_slice_temp_id(d)
+        if id > 0 then
             dynbuf_append(ctx.out, "__tmc_sv")
-            codegen_emit_range_num(ctx, d.call.slice_temp)
+            codegen_emit_range_num(ctx, id)
             dynbuf_append(ctx.out, " = ")
             codegen_common_expr(d, ctx)
             dynbuf_append(ctx.out, ", ")
@@ -1481,6 +1604,7 @@ end codegen_call_has_range
  * code < 0 passes the actual formal's _length name. The leading comma
  * is included. code -3 passes the range temp __tmc_nN.
  * code -4 passes the slice variable's .length.
+ * code -5 is the folded count 0.
  *)
 recursive procedure codegen_emit_slice_stamp(actual: const ^TNode, code: int, ctx: CodegenContext)
 begin
@@ -1506,6 +1630,10 @@ begin
         codegen_emit_slice_value_member(actual, ".length", ctx)
         return
     end
+    if code == -5 then
+        dynbuf_append(ctx.out, "((integer)0)")
+        return
+    end
     if code < 0 then
         id := codegen_bare_slice_ident(actual)
         if id <> nil and id.token.start <> nil and id.token.length > 0 then
@@ -1519,6 +1647,28 @@ begin
     snprintf(buf, sizeof(buf), "((integer)%d)", code)
     dynbuf_append(ctx.out, buf)
 end codegen_emit_slice_stamp
+
+
+(*
+ * One __tmpc_svN for a slice value evaluated once.
+ * The space before the name keeps the typedef and the variable apart.
+ *)
+procedure codegen_declare_slice_temp(elem: const ^TType, id: int, ctx: CodegenContext)
+begin
+    var buf: array[128] of char
+    var nlen: size_t = 0
+
+    if elem == nil or id <= 0 then
+        fprintf(stderr, "codegen_declare_slice_temp: slice temp has no element\n")
+        exit(1)
+    end
+    nlen := codegen_slice_typedef_name(elem, buf, sizeof(buf))
+    emit_indent(ctx.out, ctx.indent)
+    dynbuf_appendn(ctx.out, buf, nlen)
+    dynbuf_append(ctx.out, " __tmc_sv")
+    codegen_emit_range_num(ctx, id)
+    dynbuf_append(ctx.out, ";\n")
+end codegen_declare_slice_temp
 
 
 recursive procedure codegen_expr_range_decls(n: const ^TNode, ctx: CodegenContext)
@@ -1536,12 +1686,6 @@ begin
                 exit(1)
             end
             id := n.array_index.range_id
-            // emit_indent(ctx.out, ctx.indent)
-            // emit_type_specifier(ctx.out, n.array_index.range_elem,
-            //     nil, 0, false, false, false, false)
-            // dynbuf_append(ctx.out, " *__tmc_b")
-            // codegen_emit_range_num(ctx, id)
-            // dynbuf_append(ctx.out, ";\n")
             begin
                 var bname: array[32] of char
                 var blen: int = 0
@@ -1569,6 +1713,10 @@ begin
             codegen_emit_range_num(ctx, id)
             dynbuf_append(ctx.out, ";\n")
         end
+        if n.array_index.slice_temp > 0 then
+            codegen_declare_slice_temp(n.array_index.slice_elem,
+                n.array_index.slice_temp, ctx)
+        end
         codegen_expr_range_decls(n.array_index.array_, ctx)
         codegen_expr_range_decls(n.array_index.index, ctx)
         codegen_expr_range_decls(n.array_index.range_end, ctx)
@@ -1583,8 +1731,6 @@ begin
             if n.call.slice_temp > 0 then
                 var ret: const ^TType = nil
                 var view: const ^TType = nil
-                var buf: array[128] of char
-                var nlen: size_t = 0
 
                 if n.resolved_sym == nil then
                     fprintf(stderr, "codegen_expr_range_decls: slice call has no type\n")
@@ -1596,12 +1742,7 @@ begin
                     fprintf(stderr, "codegen_expr_range_decls: slice call is not a slice value\n")
                     exit(1)
                 end
-                nlen := codegen_slice_typedef_name(view.element_type, buf, sizeof(buf))
-                emit_indent(ctx.out, ctx.indent)
-                dynbuf_appendn(ctx.out, buf, nlen)
-                dynbuf_append(ctx.out, " __tmc_sv")
-                codegen_emit_range_num(ctx, n.call.slice_temp)
-                dynbuf_append(ctx.out, ";\n")
+                codegen_declare_slice_temp(view.element_type, n.call.slice_temp, ctx)
             end
             codegen_expr_range_decls(n.call.callee_expr, ctx)
             codegen_expr_range_decls(n.call.receiver_expr, ctx)
@@ -1625,6 +1766,10 @@ begin
             codegen_expr_range_decls(n.ternary.else_expr, ctx)
 
         case NODE_FIELD_ACCESS:
+            if n.field_access.slice_temp > 0 then
+                codegen_declare_slice_temp(n.field_access.slice_elem,
+                    n.field_access.slice_temp, ctx)
+            end
             codegen_expr_range_decls(n.field_access.record_, ctx)
 
         case NODE_SIZEOF, NODE_COUNTOF:
@@ -3582,6 +3727,12 @@ begin
                 if formal_ty <> nil then
                     packed_ := codegen_try_emit_slice_pack(n.binary.right, formal_ty, ctx)
                 end
+            end
+            if not packed_ and (lhs_id <> nil or
+                    codegen_slice_value_field(n.binary.left) <> nil or
+                    codegen_slice_result_index(n.binary.left) <> nil) then
+                packed_ := codegen_try_emit_fixed_array(n.binary.right,
+                    lhs_id <> nil ? lhs_id. resolved_sym^.symbol_type : nil, ctx)
             end
             if not packed_ then
                 codegen_common_expr(n.binary.right, ctx)
