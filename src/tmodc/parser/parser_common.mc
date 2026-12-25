@@ -384,6 +384,9 @@ begin
         end
         exit(1)
     else
+        if p^.arena <> nil then
+            inc(p^.arena^.warnings)
+        end
         fprintf(stderr, "WARNING: line %d col %d: %s (got %s)\n",
             p^.current.line, p^.current.column, msg, TokenKind::to_string(p^.current.kind))
     end
@@ -405,6 +408,9 @@ begin
         end
         exit(1)
     else
+        if p.arena <> nil then
+            inc(p.arena^.warnings)
+        end
         fprintf(stderr, "WARNING: line %d col %d: %s (got %s)\n",
             p.current.line, p.current.column, msg, TokenKind::to_string(p.current.kind))
     end

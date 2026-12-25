@@ -1337,6 +1337,10 @@ tmodc__node__pNode tmodc__parser__parser_main__TParser__parse_block(tmodc__parse
             }
             else
             {
+                if (((*p)).arena != nil)
+                {
+                    ((*((*p)).arena)).warnings++;
+                }
                 fprintf(stderr, "WARNING: TParser::parse_block: unrecognized statement %.*s\n", (int)(((*p)).current).length, (((*p)).current).start);
                 tmodc__parser__parser_common__TParser__advance(&(*p));
             }

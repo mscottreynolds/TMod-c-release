@@ -3914,7 +3914,9 @@ begin
 	end
 
 	if type_is_builtin_name(name, name_len) then
-		//semantic_error_at(decl, "semantic_define: cannot shadow builtin types")
+		if ctx^.arena <> nil then
+			inc(ctx^.arena^.warnings)
+		end
 		fprintf(stderr, "WARNING: semantic_define: cannot shadow builtin types\n")
 	end
 
@@ -6698,6 +6700,9 @@ begin
 					asym := symtab_lookup(ctx^.scope, rec_ty^.name, rec_ty^.name_len)
 					if asym <> nil and asym^.kind == SYM_KIND_TYPE and
 							semantic_type_is_pointer(asym^.symbol_type) then
+						if ctx^.arena <> nil then
+							inc(ctx^.arena^.warnings)
+						end
 						fprintf(stderr, 
 							"WARNING: line %d col %d: semantic_resolve_expr: %.*s is a pointer; the peel was omitted\n", 
 							n^.token.line, n^.token.column,

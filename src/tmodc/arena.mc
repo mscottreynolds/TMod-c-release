@@ -42,6 +42,9 @@ type pArenaChunk = ^ArenaChunk
 export type Arena = struct
 	head: 		^ArenaChunk
 	current: 	^ArenaChunk
+	nodes: 		size_t 		// node_create calls on this arena
+	warnings: 	size_t 		// WARNING lines for this unit
+	symbols: 	size_t 		// symbol_create calls on this arena
 end
 export type pArena = ^Arena
 
@@ -114,6 +117,9 @@ begin
 
 	a^.head := arena_chunk_create(n)
 	a^.current := a^.head
+	a^.nodes := 0
+	a^.warnings := 0
+	a^.symbols := 0
 end arena_init
 
 
@@ -218,6 +224,9 @@ begin
 	a^.head^.next := nil
 	a^.head^.used := 0
 	a^.current := a^.head
+	a^.nodes := 0
+	a^.warnings := 0
+	a^.symbols := 0
 end arena_reset
 
 

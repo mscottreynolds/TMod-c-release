@@ -678,6 +678,7 @@ begin
 	s^.slice_from_formal 	:= false
 	s^.slice_escapes 		:= false
 
+	inc(arena^.symbols)
 	return s
 end
 
@@ -756,6 +757,7 @@ begin
 
 	n.kind := kind
 	n.token := tok 		// struct copy - safe and efficient
+	inc(arena^.nodes)
 
 	return n
 end node_create

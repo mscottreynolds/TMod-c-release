@@ -326,6 +326,10 @@ void tmodc__parser__parser_common__error_at(tmodc__parser__parser_common__pParse
     }
     else
     {
+        if (((*p)).arena != nil)
+        {
+            ((*((*p)).arena)).warnings++;
+        }
         fprintf(stderr, "WARNING: line %d col %d: %s (got %s)\n", (((*p)).current).line, (((*p)).current).column, msg, tmodc__lexer__Lexer__TokenKind__to_string((((*p)).current).kind));
     }
 }
@@ -349,6 +353,10 @@ void tmodc__parser__parser_common__TParser__error_at(tmodc__parser__parser_commo
     }
     else
     {
+        if (((*p)).arena != nil)
+        {
+            ((*((*p)).arena)).warnings++;
+        }
         fprintf(stderr, "WARNING: line %d col %d: %s (got %s)\n", (((*p)).current).line, (((*p)).current).column, msg, tmodc__lexer__Lexer__TokenKind__to_string((((*p)).current).kind));
     }
 }

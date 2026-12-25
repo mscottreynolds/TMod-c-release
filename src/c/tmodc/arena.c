@@ -88,6 +88,9 @@ void tmodc__arena__arena_init(tmodc__arena__pArena a, size_t initial_size)
     }
     ((*a)).head = arena_chunk_create(n);
     ((*a)).current = ((*a)).head;
+    ((*a)).nodes = 0;
+    ((*a)).warnings = 0;
+    ((*a)).symbols = 0;
 }
 
 /**
@@ -186,6 +189,9 @@ void tmodc__arena__arena_reset(tmodc__arena__pArena a)
     ((*((*a)).head)).next = nil;
     ((*((*a)).head)).used = 0;
     ((*a)).current = ((*a)).head;
+    ((*a)).nodes = 0;
+    ((*a)).warnings = 0;
+    ((*a)).symbols = 0;
 }
 
 /**
@@ -253,8 +259,8 @@ void tmodc__arena__arena_ensure_capacity(tmodc__arena__Arena* arena, tmodc__aren
 void tmodc__arena__arena_append_ptr(tmodc__arena__Arena* arena, tmodc__arena__ppvoid array_ptr, size_t* count, size_t* capacity, tmodc__arena__pvoid item)
 {
     tmodc__arena__arena_ensure_capacity(arena, array_ptr, count, capacity);
-    tmodc__arena__ppvoid p_l300_c7 = (tmodc__arena__ppvoid)(*array_ptr);
-    p_l300_c7[(*count)] = item;
+    tmodc__arena__ppvoid p_l309_c7 = (tmodc__arena__ppvoid)(*array_ptr);
+    p_l309_c7[(*count)] = item;
     (*count) = (*count) + 1;
 }
 

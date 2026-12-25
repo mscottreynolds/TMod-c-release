@@ -1363,6 +1363,9 @@ begin
                 saw_early_exit := stmt
             end
         else
+            if p.arena <> nil then
+                inc(p.arena^.warnings)
+            end
             fprintf(stderr, "WARNING: TParser::parse_block: unrecognized statement %.*s\n",
                 p.current.length as int, p.current.start)
             p.advance()

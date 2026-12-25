@@ -2,6 +2,16 @@
 
 > **Rebrand (July 2026):** Public name **TMod-c**; legacy **Mod-c** during transition. Compiler binary target: **`tmodc`** ( **`modc`** alias retained).
 
+## Version 0.29.2.302
+- **AST summary.** After the tree, stdout prints one fact per line: lines, bytes, tokens, nodes, symbols, and warnings. `-a` prints it after semantic analysis. A run that prints the tree and does not generate C prints the same block. `-C`, `-H`, `-M`, and `-T` do not.
+- Lines count source lines. A final newline does not add an empty line. Bytes are the source bytes up to the terminating NUL. Tokens are the lexer tokens, including newlines, comments, and EOF. `parse` primes the lexer and then sets the count to 0, so the summary adds that primed token back.
+- Nodes are `node_create` calls on this unit's arena. Symbols are `symbol_create` calls. Without semantic analysis the symbol count stays 0. With `-a` the count includes declarations, formals, enum members, imports, and builtin types. A symbol created and later replaced still counts once.
+- Warnings are the `WARNING` lines already printed: `error_at(..., false)`, an unrecognized statement, shadowing a builtin, and a pointer field whose peel was omitted. The counts live on `Arena` (`nodes`, `warnings`, `symbols`). `sizeof(Arena)` changes, so `make clean` is required after `arena.h` changes.
+- `tests/test_not_reachable.mc` with `-a` reports 25 lines, 418 bytes, 97 tokens, 41 nodes, 16 symbols, and 2 warnings. Those two warnings are the unreachable statements after `break` and `continue`.
+- An unused-parameter warning, and any later check that runs only when its flag is passed, stay unimplemented. Those warnings will use this same count.
+- The user reported `make clean-all all test-all selfhost bootstrap promote` runs clean on all compiler chains, and promoted **0.29.2.302**. Stem **0.29.2**. `Makefile` `VERSION` is **0.29.2**. Branch **`TMod-c_0.29`**. Build **302**.
+- Docs this round: `changelog.md`, `CURRENT.md`, `README.md`, `docs/grok_report-20261224-2205.md`, and the append in `docs/project_bible.md`. `docs/language-report.md` and `docs/syntax-ebnf.md` are unchanged. This is the driver, not a language rule.
+
 ## Version 0.29.2.301
 - **Half-open slice.** `a[i..<j]` has length `end - start`, clamped at 0. `a[0..<4]` is `a[0..3]`. `a[i..<i]` is empty. `a[0..<countof(a)]` is the whole array. Inclusive `a[i..j]` is unchanged. `for … to` stays inclusive. `...` stays the variadic formal.
 - The length is `__tmodc_range_len(lo, hi, incl)`. `incl` is 1 for `..` and 0 for `..<`. One helper covers both, so an unused static is not emitted. The stamp stays `-3`. The address rule, the const checks, and the lifetime checks stay. There is no bounds check.

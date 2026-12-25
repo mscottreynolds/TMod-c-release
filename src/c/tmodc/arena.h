@@ -71,6 +71,9 @@ typedef struct tmodc__arena__ArenaChunk {
 typedef struct tmodc__arena__Arena {
     tmodc__arena__ArenaChunk* head;
     tmodc__arena__ArenaChunk* current;
+    size_t nodes;
+    size_t warnings;
+    size_t symbols;
 } tmodc__arena__Arena;
 
 /**

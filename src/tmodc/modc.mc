@@ -400,7 +400,7 @@ end resolve_output_path
                 fprintf(stderr, "TMod-c %s (%d)\n", VERSION_BASE, BUILD_NUMBER)
                 fprintf(stderr, "Usage: tmodc [options] file.mc ...\n")
                 fprintf(stderr, "Options:\n")
-                fprintf(stderr, "  -a, --ast        Display the Abstract Syntax Tree with semantic analysis.\n")
+                fprintf(stderr, "  -a, --ast        Display the AST with semantic analysis, then a summary.\n")
                 fprintf(stderr, "  -i, --info       Dislay options passed to Mod-c\n")
                 fprintf(stderr, "  -t, --tokens     Enable token tracing in AST\n")
                 fprintf(stderr, "\n")
@@ -843,6 +843,39 @@ end generate_from_ast
 
 
 (*
+ * Print one fact per line under the AST. pase primes the lexer and then
+ * sets token_count to 0, so tokens is that count plus the primed token.
+ *)
+procedure print_unit_summary(source: pchar, tokens: size_t,
+        nodes: size_t, symbols: size_t, warnings: size_t)
+begin
+    var i: size_t = 0
+    var lines: size_t = 0
+    var bytes: size_t = 0
+
+    if source <> nil and source[0] <> '\0' then
+        lines := 1
+        while source[i] <> '\0' do
+            // A newline starts another line only when a character follows it.
+            if source[i] == '\n' and source[i + 1] <> '\0' then
+                inc(lines)
+            end
+            inc(i)
+        end
+        bytes := i
+    end
+
+    printf("\nSummary\n")
+    printf("  lines:     %zu\n", lines)
+    printf("  bytes:     %zu\n", bytes)
+    printf("  tokens:    %zu\n", tokens)
+    printf("  nodes:     %zu\n", nodes)
+    printf("  symbols:   %zu\n", symbols)
+    printf("  warnings:  %zu\n", warnings)
+end print_unit_summary
+
+
+(*
  * Process one unit at a time.
  *)
 function process_one_unit(options: TCommandLine, input_file: pchar): int
@@ -1037,13 +1070,13 @@ begin
                 // printf("Abstract Syntax Tree with Semantic Analysis\n")
                 semantic_analyze(@arena, ast, input_file)
                 node_print(ast, 0)
-                printf("Total tokens: %zu\n", p.token_count)
+                print_unit_summary(source, p.token_count + 1, arena.nodes, arena.symbols, arena.warnings)
             else
                 // Default, show AST without semantic_analysis
                 // printf("0000:0000 %s: ", input_file)
                 // printf("Abstract Syntax Tree\n")
                 node_print(ast, 0)
-                printf("Total tokens: %zu\n", p.token_count)
+                print_unit_summary(source, p.token_count + 1, arena.nodes, arena.symbols, arena.warnings)
             end
         end
     end

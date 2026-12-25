@@ -89,6 +89,7 @@ static int check_mt_file(tmodc__codegen__codegen__InitialContext* context, pchar
 static bool mt_literal_integer(tmodc__node__pNode n, integer* out_val);
 static void mt_stamp_local_consts(tmodc__arena__Arena* arena, tmodc__node__pNode root);
 static int generate_from_ast(tmodc__codegen__codegen__InitialContext context, pchar file_name, bool quiet);
+static void print_unit_summary(pchar source, size_t tokens, size_t nodes, size_t symbols, size_t warnings);
 static int process_one_unit(TCommandLine options, pchar input_file);
 static bool ends_with(string s, string suffix)
 {
@@ -399,7 +400,7 @@ static TCommandLine parse_command_line(char** args, integer args_length)
                     fprintf(stderr, "TMod-c %s (%d)\n", VERSION_BASE, BUILD_NUMBER);
                     fprintf(stderr, "Usage: tmodc [options] file.mc ...\n");
                     fprintf(stderr, "Options:\n");
-                    fprintf(stderr, "  -a, --ast        Display the Abstract Syntax Tree with semantic analysis.\n");
+                    fprintf(stderr, "  -a, --ast        Display the AST with semantic analysis, then a summary.\n");
                     fprintf(stderr, "  -i, --info       Dislay options passed to Mod-c\n");
                     fprintf(stderr, "  -t, --tokens     Enable token tracing in AST\n");
                     fprintf(stderr, "\n");
@@ -862,6 +863,35 @@ static int generate_from_ast(tmodc__codegen__codegen__InitialContext context, pc
     return __ret_l841;
 }
 
+static void print_unit_summary(pchar source, size_t tokens, size_t nodes, size_t symbols, size_t warnings)
+{
+    size_t i = 0;
+    size_t lines = 0;
+    size_t bytes = 0;
+    if (source != nil && source[0] != '\0')
+    {
+        lines = 1;
+        while (source[i] != '\0')
+        {
+            {
+                if (source[i] == '\n' && source[i + 1] != '\0')
+                {
+                    lines++;
+                }
+                i++;
+            }
+        }
+        bytes = i;
+    }
+    printf("\nSummary\n");
+    printf("  lines:     %zu\n", lines);
+    printf("  bytes:     %zu\n", bytes);
+    printf("  tokens:    %zu\n", tokens);
+    printf("  nodes:     %zu\n", nodes);
+    printf("  symbols:   %zu\n", symbols);
+    printf("  warnings:  %zu\n", warnings);
+}
+
 static int process_one_unit(TCommandLine options, pchar input_file)
 {
     tmodc__arena__Arena arena = {0};
@@ -1052,12 +1082,12 @@ static int process_one_unit(TCommandLine options, pchar input_file)
             {
                 tmodc__semantic__semantic__semantic_analyze(&arena, ast, input_file);
                 tmodc__node__node_print(ast, 0);
-                printf("Total tokens: %zu\n", (p).token_count);
+                print_unit_summary(source, (p).token_count + 1, (arena).nodes, (arena).symbols, (arena).warnings);
             }
             else
             {
                 tmodc__node__node_print(ast, 0);
-                printf("Total tokens: %zu\n", (p).token_count);
+                print_unit_summary(source, (p).token_count + 1, (arena).nodes, (arena).symbols, (arena).warnings);
             }
         }
         /* DEFER end */

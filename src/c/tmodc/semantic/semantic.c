@@ -4223,6 +4223,10 @@ static void semantic_define(tmodc__semantic__semantic__pTSemanticContext ctx, tm
     }
     if (tmodc__ttype__type_is_builtin_name(name, name_len))
     {
+        if (((*ctx)).arena != nil)
+        {
+            ((*((*ctx)).arena)).warnings++;
+        }
         fprintf(stderr, "WARNING: semantic_define: cannot shadow builtin types\n");
     }
     sym = tmodc__node__symbol_create(((*ctx)).arena, kind, name, name_len, decl);
@@ -4472,8 +4476,8 @@ static bool semantic_symbol_is_extern(tmodc__node__pNode root, tmodc__node__pTSy
                 return false;
     }
     {
-        const size_t __for_end_l4174_c5 = ((((*root)).program_decl).count);
-        for (i = 1; i <= __for_end_l4174_c5; i++)
+        const size_t __for_end_l4176_c5 = ((((*root)).program_decl).count);
+        for (i = 1; i <= __for_end_l4176_c5; i++)
         {
             {
                 d = (((*root)).program_decl).decls[i - 1];
@@ -4483,8 +4487,8 @@ static bool semantic_symbol_is_extern(tmodc__node__pNode root, tmodc__node__pTSy
                     continue;
                 }
                 {
-                    const size_t __for_end_l4179_c6 = ((((*d)).var_decl).count);
-                    for (j = 1; j <= __for_end_l4179_c6; j++)
+                    const size_t __for_end_l4181_c6 = ((((*d)).var_decl).count);
+                    for (j = 1; j <= __for_end_l4181_c6; j++)
                     {
                         {
                             if ((((*d)).var_decl).items[j - 1] == ((*sym)).decl)
@@ -4523,8 +4527,8 @@ static void semantic_stamp_unit_exports(tmodc__semantic__semantic__pTSemanticCon
     qual_len += ((*ctx)).unit_name_len;
     qual[qual_len] = 0;
     {
-        const size_t __for_end_l4215_c5 = (((*((*ctx)).scope)).count);
-        for (i = 1; i <= __for_end_l4215_c5; i++)
+        const size_t __for_end_l4217_c5 = (((*((*ctx)).scope)).count);
+        for (i = 1; i <= __for_end_l4217_c5; i++)
         {
             {
                 sym = ((*((*ctx)).scope)).symbols[i - 1];
@@ -4648,8 +4652,8 @@ static int semantic_best_star(tmodc__semantic__semantic__pTSemanticContext ctx, 
                 return -1;
     }
     {
-        const size_t __for_end_l4326_c5 = (((*ctx)).star_count);
-        for (i = 1; i <= __for_end_l4326_c5; i++)
+        const size_t __for_end_l4328_c5 = (((*ctx)).star_count);
+        for (i = 1; i <= __for_end_l4328_c5; i++)
         {
             {
                 n = semantic_star_match_count(((*ctx)).stars[i - 1], parts);
@@ -5088,8 +5092,8 @@ static tmodc__node__pNode semantic_mh_make_proc_decl(tmodc__semantic__semantic__
     (((*pl)).param_list).capacity = 0;
     (((*pl)).param_list).has_ellipsis = false;
     {
-        const size_t __for_end_l4755_c5 = (((*exp)).formal_count);
-        for (i = 1; i <= __for_end_l4755_c5; i++)
+        const size_t __for_end_l4757_c5 = (((*exp)).formal_count);
+        for (i = 1; i <= __for_end_l4757_c5; i++)
         {
             {
                 f = &((*exp)).formals[i - 1];
@@ -5144,8 +5148,8 @@ static void semantic_mh_fill_fields(tmodc__semantic__semantic__pTSemanticContext
     tmodc__node__pNode field = nil;
     tmodc__node__pNode nested = nil;
     {
-        const size_t __for_end_l4813_c5 = (count);
-        for (i = 1; i <= __for_end_l4813_c5; i++)
+        const size_t __for_end_l4815_c5 = (count);
+        for (i = 1; i <= __for_end_l4815_c5; i++)
         {
             {
                 f = &fields[i - 1];
@@ -5279,8 +5283,8 @@ static tmodc__node__pNode semantic_mh_make_method_type_decl(tmodc__semantic__sem
     (((*pl)).param_list).count = 0;
     (((*pl)).param_list).capacity = 0;
     {
-        const size_t __for_end_l4952_c5 = (((*exp)).formal_count);
-        for (i = 1; i <= __for_end_l4952_c5; i++)
+        const size_t __for_end_l4954_c5 = (((*exp)).formal_count);
+        for (i = 1; i <= __for_end_l4954_c5; i++)
         {
             {
                 f = &((*exp)).formals[i - 1];
@@ -5376,8 +5380,8 @@ static bool semantic_enum_body_named(tmodc__node__pNode en, const char* name, si
                 return false;
     }
     {
-        const size_t __for_end_l5056_c5 = ((((*en)).enum_type).count);
-        for (i = 1; i <= __for_end_l5056_c5; i++)
+        const size_t __for_end_l5058_c5 = ((((*en)).enum_type).count);
+        for (i = 1; i <= __for_end_l5058_c5; i++)
         {
             {
                 item = (((*en)).enum_type).elements[i - 1];
@@ -5406,8 +5410,8 @@ static void semantic_mh_attach_enum_members(tmodc__semantic__semantic__pTSemanti
                 return;
     }
     {
-        const size_t __for_end_l5089_c5 = ((m).count);
-        for (i = 1; i <= __for_end_l5089_c5; i++)
+        const size_t __for_end_l5091_c5 = ((m).count);
+        for (i = 1; i <= __for_end_l5091_c5; i++)
         {
             {
                 exp = &(m).exports[i - 1];
@@ -5629,8 +5633,8 @@ static void semantic_register_import(tmodc__semantic__semantic__pTSemanticContex
                 tmodc__semantic__semantic__semantic_error_at(decl, "semantic_register_import: duplicate name");
             }
             {
-                const size_t __for_end_l5295_c7 = (((*ctx)).star_count);
-                for (s = 1; s <= __for_end_l5295_c7; s++)
+                const size_t __for_end_l5297_c7 = (((*ctx)).star_count);
+                for (s = 1; s <= __for_end_l5297_c7; s++)
                 {
                     {
                         if (semantic_names_equal((((*ctx)).stars[s - 1]).qual, (((*ctx)).stars[s - 1]).qual_len, (((*decl)).import_stmt).from_path, (((*decl)).import_stmt).path_len))
@@ -5642,8 +5646,8 @@ static void semantic_register_import(tmodc__semantic__semantic__pTSemanticContex
             }
             ((*ctx)).scope = tmodc__semantic__symtab__symtab_create(((*ctx)).arena, saved);
             {
-                const size_t __for_end_l5305_c7 = ((m).count);
-                for (s = 1; s <= __for_end_l5305_c7; s++)
+                const size_t __for_end_l5307_c7 = ((m).count);
+                for (s = 1; s <= __for_end_l5307_c7; s++)
                 {
                     {
                         exp = &(m).exports[s - 1];
@@ -5664,8 +5668,8 @@ static void semantic_register_import(tmodc__semantic__semantic__pTSemanticContex
             }
             semantic_mh_attach_enum_members(ctx, m);
             {
-                const size_t __for_end_l5326_c7 = (((*((*ctx)).scope)).count);
-                for (s = 1; s <= __for_end_l5326_c7; s++)
+                const size_t __for_end_l5328_c7 = (((*((*ctx)).scope)).count);
+                for (s = 1; s <= __for_end_l5328_c7; s++)
                 {
                     {
                         tmodc__node__pNode prm = nil;
@@ -5693,8 +5697,8 @@ static void semantic_register_import(tmodc__semantic__semantic__pTSemanticContex
                             continue;
                         }
                         {
-                            const size_t __for_end_l5347_c8 = ((((*plist)).param_list).count);
-                            for (pi = 1; pi <= __for_end_l5347_c8; pi++)
+                            const size_t __for_end_l5349_c8 = ((((*plist)).param_list).count);
+                            for (pi = 1; pi <= __for_end_l5349_c8; pi++)
                             {
                                 {
                                     prm = (((*plist)).param_list).params[pi - 1];
@@ -5743,8 +5747,8 @@ static void semantic_register_import(tmodc__semantic__semantic__pTSemanticContex
         else
         {
             {
-                const size_t __for_end_l5389_c7 = ((((*decl)).import_stmt).count);
-                for (i = 1; i <= __for_end_l5389_c7; i++)
+                const size_t __for_end_l5391_c7 = ((((*decl)).import_stmt).count);
+                for (i = 1; i <= __for_end_l5391_c7; i++)
                 {
                     {
                         tmodc__node__pNode item = (((*decl)).import_stmt).items[i - 1];
@@ -5821,8 +5825,8 @@ static void semantic_register_import(tmodc__semantic__semantic__pTSemanticContex
             tmodc__semantic__semantic__semantic_error_at(decl, "semanitc_register_import: import * is an .mh import");
         }
         {
-            const size_t __for_end_l5470_c6 = ((((*decl)).import_stmt).count);
-            for (i = 1; i <= __for_end_l5470_c6; i++)
+            const size_t __for_end_l5472_c6 = ((((*decl)).import_stmt).count);
+            for (i = 1; i <= __for_end_l5472_c6; i++)
             {
                 {
                     semantic_register_import_item(ctx, (((*decl)).import_stmt).items[i - 1]);
@@ -5851,68 +5855,68 @@ static void semantic_register_param_list(tmodc__semantic__semantic__pTSemanticCo
     size_t i = 0;
     size_t j = 0;
     {
-        const size_t __for_end_l5498_c5 = (count);
-        for (i = 1; i <= __for_end_l5498_c5; i++)
+        const size_t __for_end_l5500_c5 = (count);
+        for (i = 1; i <= __for_end_l5500_c5; i++)
         {
             {
-                tmodc__node__pNode param_l5499_c12 = params[i - 1];
-                if (param_l5499_c12 == nil || ((*param_l5499_c12)).kind != tmodc__node__NODE_PARAM)
+                tmodc__node__pNode param_l5501_c12 = params[i - 1];
+                if (param_l5501_c12 == nil || ((*param_l5501_c12)).kind != tmodc__node__NODE_PARAM)
                 {
-                    tmodc__semantic__semantic__semantic_error_at(param_l5499_c12, "semantic_register_param_list: internal error: expected parameter");
+                    tmodc__semantic__semantic__semantic_error_at(param_l5501_c12, "semantic_register_param_list: internal error: expected parameter");
                 }
-                if ((((*param_l5499_c12)).param).name == nil || (((*param_l5499_c12)).param).name_len == 0)
+                if ((((*param_l5501_c12)).param).name == nil || (((*param_l5501_c12)).param).name_len == 0)
                 {
-                    tmodc__semantic__semantic__semantic_error_at(param_l5499_c12, "semantic_register_param_list: parameter has no name");
+                    tmodc__semantic__semantic__semantic_error_at(param_l5501_c12, "semantic_register_param_list: parameter has no name");
                 }
-                if ((((*param_l5499_c12)).param).param_type != nil)
+                if ((((*param_l5501_c12)).param).param_type != nil)
                 {
-                    semantic_resolve_type(ctx, (((*param_l5499_c12)).param).param_type, param_l5499_c12);
-                    semantic_reject_incomplete((((*param_l5499_c12)).param).param_type, param_l5499_c12);
+                    semantic_resolve_type(ctx, (((*param_l5501_c12)).param).param_type, param_l5501_c12);
+                    semantic_reject_incomplete((((*param_l5501_c12)).param).param_type, param_l5501_c12);
                 }
-                semantic_define(ctx, tmodc__node__SYM_KIND_PARAM, (((*param_l5499_c12)).param).name, (((*param_l5499_c12)).param).name_len, (((*param_l5499_c12)).param).param_type, param_l5499_c12, false);
+                semantic_define(ctx, tmodc__node__SYM_KIND_PARAM, (((*param_l5501_c12)).param).name, (((*param_l5501_c12)).param).name_len, (((*param_l5501_c12)).param).param_type, param_l5501_c12, false);
             }
         }
     }
     {
-        const size_t __for_end_l5517_c5 = (count);
-        for (i = 1; i <= __for_end_l5517_c5; i++)
+        const size_t __for_end_l5519_c5 = (count);
+        for (i = 1; i <= __for_end_l5519_c5; i++)
         {
             {
-                tmodc__node__pNode param_l5518_c12 = params[i - 1];
+                tmodc__node__pNode param_l5520_c12 = params[i - 1];
                 char expect[264] = {0};
                 size_t elen = 0;
-                if (param_l5518_c12 == nil || (((*param_l5518_c12)).param).param_type == nil || (((*param_l5518_c12)).param).name == nil || (((*param_l5518_c12)).param).name_len == 0)
+                if (param_l5520_c12 == nil || (((*param_l5520_c12)).param).param_type == nil || (((*param_l5520_c12)).param).name == nil || (((*param_l5520_c12)).param).name_len == 0)
                 {
                                         /* INVARIANT (on loop exit) */
                     continue;
                 }
-                if (!semantic_type_is_open_slice((((*param_l5518_c12)).param).param_type))
+                if (!semantic_type_is_open_slice((((*param_l5520_c12)).param).param_type))
                 {
                                         /* INVARIANT (on loop exit) */
                     continue;
                 }
-                if ((((*param_l5518_c12)).param).name_len + 7 > 255)
+                if ((((*param_l5520_c12)).param).name_len + 7 > 255)
                 {
                                         /* INVARIANT (on loop exit) */
                     continue;
                 }
-                elen = (((*param_l5518_c12)).param).name_len + 7;
-                memcpy(&expect[0], (((*param_l5518_c12)).param).name, (((*param_l5518_c12)).param).name_len);
-                memcpy(&expect[(((*param_l5518_c12)).param).name_len], "_length", 7);
+                elen = (((*param_l5520_c12)).param).name_len + 7;
+                memcpy(&expect[0], (((*param_l5520_c12)).param).name, (((*param_l5520_c12)).param).name_len);
+                memcpy(&expect[(((*param_l5520_c12)).param).name_len], "_length", 7);
                 {
-                    const size_t __for_end_l5535_c6 = (count);
-                    for (j = 1; j <= __for_end_l5535_c6; j++)
+                    const size_t __for_end_l5537_c6 = (count);
+                    for (j = 1; j <= __for_end_l5537_c6; j++)
                     {
                         {
-                            tmodc__node__pNode other_l5536_c13 = params[j - 1];
-                            if (other_l5536_c13 == nil || (((*other_l5536_c13)).param).name == nil)
+                            tmodc__node__pNode other_l5538_c13 = params[j - 1];
+                            if (other_l5538_c13 == nil || (((*other_l5538_c13)).param).name == nil)
                             {
                                                                 /* INVARIANT (on loop exit) */
                                 continue;
                             }
-                            if ((((*other_l5536_c13)).param).name_len == elen && memcmp((((*other_l5536_c13)).param).name, &expect[0], elen) == 0)
+                            if ((((*other_l5538_c13)).param).name_len == elen && memcmp((((*other_l5538_c13)).param).name, &expect[0], elen) == 0)
                             {
-                                tmodc__semantic__semantic__semantic_error_at(param_l5518_c12, "semantic_register_param_list: slice length name collides with a parameter");
+                                tmodc__semantic__semantic__semantic_error_at(param_l5520_c12, "semantic_register_param_list: slice length name collides with a parameter");
                             }
                         }
                     }
@@ -6640,8 +6644,8 @@ static void semantic_resolve_call(tmodc__semantic__semantic__pTSemanticContext c
         ((*n)).resolved_sym = sym;
     }
     {
-        const size_t __for_end_l6280_c5 = ((((*n)).call).argc);
-        for (i = 1; i <= __for_end_l6280_c5; i++)
+        const size_t __for_end_l6282_c5 = ((((*n)).call).argc);
+        for (i = 1; i <= __for_end_l6282_c5; i++)
         {
             {
                 semantic_resolve_expr(ctx, (((*n)).call).args[i - 1]);
@@ -6724,8 +6728,8 @@ static void semantic_resolve_call(tmodc__semantic__semantic__pTSemanticContext c
             formal_index = 0;
         }
         {
-            const size_t __for_end_l6378_c6 = ((((*n)).call).argc);
-            for (fi = 1; fi <= __for_end_l6378_c6; fi++)
+            const size_t __for_end_l6380_c6 = ((((*n)).call).argc);
+            for (fi = 1; fi <= __for_end_l6380_c6; fi++)
             {
                 {
                     if (formal_index >= fcount)
@@ -6763,8 +6767,8 @@ static void semantic_resolve_call(tmodc__semantic__semantic__pTSemanticContext c
             formal_index = 0;
         }
         {
-            const size_t __for_end_l6411_c6 = ((((*n)).call).argc);
-            for (fi = 1; fi <= __for_end_l6411_c6; fi++)
+            const size_t __for_end_l6413_c6 = ((((*n)).call).argc);
+            for (fi = 1; fi <= __for_end_l6413_c6; fi++)
             {
                 {
                     int* slot = nil;
@@ -7094,6 +7098,10 @@ static void semantic_resolve_expr(tmodc__semantic__semantic__pTSemanticContext c
                     asym = tmodc__semantic__symtab__symtab_lookup(((*ctx)).scope, ((*rec_ty)).name, ((*rec_ty)).name_len);
                     if (asym != nil && ((*asym)).kind == tmodc__node__SYM_KIND_TYPE && semantic_type_is_pointer(((*asym)).symbol_type))
                     {
+                        if (((*ctx)).arena != nil)
+                        {
+                            ((*((*ctx)).arena)).warnings++;
+                        }
                         fprintf(stderr, "WARNING: line %d col %d: semantic_resolve_expr: %.*s is a pointer; the peel was omitted\n", (((*n)).token).line, (((*n)).token).column, (int)((*rec_ty)).name_len, ((*rec_ty)).name);
                     }
                 }
@@ -7126,8 +7134,8 @@ static void semantic_resolve_expr(tmodc__semantic__semantic__pTSemanticContext c
         {
             size_t i = 0;
             {
-                const size_t __for_end_l6732_c7 = ((((*n)).array_literal).count);
-                for (i = 1; i <= __for_end_l6732_c7; i++)
+                const size_t __for_end_l6737_c7 = ((((*n)).array_literal).count);
+                for (i = 1; i <= __for_end_l6737_c7; i++)
                 {
                     {
                         tmodc__node__pNode elem = (((*n)).array_literal).elements[i - 1];
@@ -7308,8 +7316,8 @@ static void semantic_check_array_initializer(tmodc__node__pNode n, tmodc__ttype_
                 return;
     }
     {
-        const size_t __for_end_l6898_c5 = ((((*n)).array_literal).count);
-        for (i = 1; i <= __for_end_l6898_c5; i++)
+        const size_t __for_end_l6903_c5 = ((((*n)).array_literal).count);
+        for (i = 1; i <= __for_end_l6903_c5; i++)
         {
             {
                 semantic_check_array_initializer((((*n)).array_literal).elements[i - 1], ((*arr)).element_type);
@@ -7351,97 +7359,97 @@ static void semantic_register_var_decl(tmodc__semantic__semantic__pTSemanticCont
         tmodc__semantic__semantic__semantic_error_at(decl, "semantic_register_var_decl: internal error: unexpected var/const/let decl");
     }
     {
-        const size_t __for_end_l6935_c5 = (count);
-        for (i = 1; i <= __for_end_l6935_c5; i++)
+        const size_t __for_end_l6940_c5 = (count);
+        for (i = 1; i <= __for_end_l6940_c5; i++)
         {
             {
-                tmodc__node__pNode item_l6936_c11 = items[i - 1];
+                tmodc__node__pNode item_l6941_c11 = items[i - 1];
                 bool set_ctor = false;
                 bool init_local = false;
-                if (item_l6936_c11 == nil || (((*item_l6936_c11)).var_item).name == nil || (((*item_l6936_c11)).var_item).name_len == 0)
+                if (item_l6941_c11 == nil || (((*item_l6941_c11)).var_item).name == nil || (((*item_l6941_c11)).var_item).name_len == 0)
                 {
                     tmodc__semantic__semantic__semantic_error_at(decl, "semantic_register_var_decl: declaration item has no name");
                 }
-                if ((((*item_l6936_c11)).var_item).initializer != nil)
+                if ((((*item_l6941_c11)).var_item).initializer != nil)
                 {
-                    semantic_resolve_expr(ctx, (((*item_l6936_c11)).var_item).initializer);
+                    semantic_resolve_expr(ctx, (((*item_l6941_c11)).var_item).initializer);
                 }
-                if ((((*item_l6936_c11)).var_item).item_type == nil && (((*item_l6936_c11)).var_item).initializer != nil)
+                if ((((*item_l6941_c11)).var_item).item_type == nil && (((*item_l6941_c11)).var_item).initializer != nil)
                 {
-                    (((*item_l6936_c11)).var_item).item_type = semantic_type_of_expr(ctx, (((*item_l6936_c11)).var_item).initializer);
-                    if ((((*item_l6936_c11)).var_item).item_type == nil)
+                    (((*item_l6941_c11)).var_item).item_type = semantic_type_of_expr(ctx, (((*item_l6941_c11)).var_item).initializer);
+                    if ((((*item_l6941_c11)).var_item).item_type == nil)
                     {
-                        tmodc__semantic__semantic__semantic_error_at(item_l6936_c11, "semantic_register_var_decl: cannot infer type from initializer");
+                        tmodc__semantic__semantic__semantic_error_at(item_l6941_c11, "semantic_register_var_decl: cannot infer type from initializer");
                     }
                 }
-                if ((((*item_l6936_c11)).var_item).item_type != nil)
+                if ((((*item_l6941_c11)).var_item).item_type != nil)
                 {
-                    semantic_resolve_type(ctx, (((*item_l6936_c11)).var_item).item_type, item_l6936_c11);
+                    semantic_resolve_type(ctx, (((*item_l6941_c11)).var_item).item_type, item_l6941_c11);
                     if (!(((*decl)).kind == tmodc__node__NODE_VAR_DECL && (((*decl)).var_decl).is_extern))
                     {
-                        semantic_reject_incomplete((((*item_l6936_c11)).var_item).item_type, item_l6936_c11);
+                        semantic_reject_incomplete((((*item_l6941_c11)).var_item).item_type, item_l6941_c11);
                     }
                 }
-                if ((((*item_l6936_c11)).var_item).initializer != nil && (((*item_l6936_c11)).var_item).item_type != nil)
+                if ((((*item_l6941_c11)).var_item).initializer != nil && (((*item_l6941_c11)).var_item).item_type != nil)
                 {
-                    semantic_check_array_initializer((((*item_l6936_c11)).var_item).initializer, (((*item_l6936_c11)).var_item).item_type);
+                    semantic_check_array_initializer((((*item_l6941_c11)).var_item).initializer, (((*item_l6941_c11)).var_item).item_type);
                 }
-                if ((((*item_l6936_c11)).var_item).initializer != nil && (((*item_l6936_c11)).var_item).item_type != nil)
+                if ((((*item_l6941_c11)).var_item).initializer != nil && (((*item_l6941_c11)).var_item).item_type != nil)
                 {
                     tmodc__node__pNode brace = nil;
-                    semantic_maybe_upcast(ctx, (((*item_l6936_c11)).var_item).initializer, (((*item_l6936_c11)).var_item).item_type);
-                    semantic_note_set_ctor(ctx, (((*item_l6936_c11)).var_item).initializer, (((*item_l6936_c11)).var_item).item_type, ((*ctx)).enclosing_func != nil);
-                    brace = semantic_unwrap_paren((((*item_l6936_c11)).var_item).initializer);
+                    semantic_maybe_upcast(ctx, (((*item_l6941_c11)).var_item).initializer, (((*item_l6941_c11)).var_item).item_type);
+                    semantic_note_set_ctor(ctx, (((*item_l6941_c11)).var_item).initializer, (((*item_l6941_c11)).var_item).item_type, ((*ctx)).enclosing_func != nil);
+                    brace = semantic_unwrap_paren((((*item_l6941_c11)).var_item).initializer);
                     if (brace != nil && ((*brace)).kind == tmodc__node__NODE_ARRAY_LITERAL && (((*brace)).array_literal).is_set_ctor)
                     {
                         set_ctor = true;
                     }
-                    else if (semantic_set_view((((*item_l6936_c11)).var_item).item_type) != nil && !semantic_sets_same((((*item_l6936_c11)).var_item).item_type, semantic_type_of_expr(ctx, (((*item_l6936_c11)).var_item).initializer)))
+                    else if (semantic_set_view((((*item_l6941_c11)).var_item).item_type) != nil && !semantic_sets_same((((*item_l6941_c11)).var_item).item_type, semantic_type_of_expr(ctx, (((*item_l6941_c11)).var_item).initializer)))
                     {
-                        tmodc__semantic__semantic__semantic_error_at(item_l6936_c11, "semantic_require_same_set: set types differ");
+                        tmodc__semantic__semantic__semantic_error_at(item_l6941_c11, "semantic_require_same_set: set types differ");
                     }
                 }
-                if ((((*item_l6936_c11)).var_item).initializer != nil)
+                if ((((*item_l6941_c11)).var_item).initializer != nil)
                 {
                     tmodc__ttype__pTType slice_view = nil;
-                    slice_view = semantic_slice_value_type((((*item_l6936_c11)).var_item).item_type);
-                    if (slice_view != nil && semantic_fixed_array_name((((*item_l6936_c11)).var_item).initializer) != nil)
+                    slice_view = semantic_slice_value_type((((*item_l6941_c11)).var_item).item_type);
+                    if (slice_view != nil && semantic_fixed_array_name((((*item_l6941_c11)).var_item).initializer) != nil)
                     {
-                        (semantic_accept_fixed_array(ctx, slice_view, (((*item_l6936_c11)).var_item).initializer));
-                        init_local = semantic_slice_points_local(ctx, (((*item_l6936_c11)).var_item).initializer);
+                        (semantic_accept_fixed_array(ctx, slice_view, (((*item_l6941_c11)).var_item).initializer));
+                        init_local = semantic_slice_points_local(ctx, (((*item_l6941_c11)).var_item).initializer);
                     }
                 }
                 if (((*decl)).kind == tmodc__node__NODE_VAR_DECL && (((*decl)).var_decl).is_extern)
                 {
-                    semantic_define_or_refine(ctx, kind, (((*item_l6936_c11)).var_item).name, (((*item_l6936_c11)).var_item).name_len, (((*item_l6936_c11)).var_item).item_type, item_l6936_c11, is_exported);
+                    semantic_define_or_refine(ctx, kind, (((*item_l6941_c11)).var_item).name, (((*item_l6941_c11)).var_item).name_len, (((*item_l6941_c11)).var_item).item_type, item_l6941_c11, is_exported);
                 }
                 else
                 {
-                    semantic_define(ctx, kind, (((*item_l6936_c11)).var_item).name, (((*item_l6936_c11)).var_item).name_len, (((*item_l6936_c11)).var_item).item_type, item_l6936_c11, is_exported);
+                    semantic_define(ctx, kind, (((*item_l6941_c11)).var_item).name, (((*item_l6941_c11)).var_item).name_len, (((*item_l6941_c11)).var_item).item_type, item_l6941_c11, is_exported);
                 }
                 if (init_local)
                 {
                     tmodc__node__pTSymbol lsym = nil;
-                    lsym = tmodc__semantic__symtab__symtab_lookup_current(((*ctx)).scope, (((*item_l6936_c11)).var_item).name, (((*item_l6936_c11)).var_item).name_len);
+                    lsym = tmodc__semantic__symtab__symtab_lookup_current(((*ctx)).scope, (((*item_l6941_c11)).var_item).name, (((*item_l6941_c11)).var_item).name_len);
                     if (lsym != nil)
                     {
                         ((*lsym)).slice_local = true;
                     }
                 }
-                if (kind == tmodc__node__SYM_KIND_CONST && (((*item_l6936_c11)).var_item).initializer != nil && !set_ctor)
+                if (kind == tmodc__node__SYM_KIND_CONST && (((*item_l6941_c11)).var_item).initializer != nil && !set_ctor)
                 {
                     tmodc__node__pTSymbol csym = nil;
                     integer cval = 0;
-                    csym = tmodc__semantic__symtab__symtab_lookup_current(((*ctx)).scope, (((*item_l6936_c11)).var_item).name, (((*item_l6936_c11)).var_item).name_len);
+                    csym = tmodc__semantic__symtab__symtab_lookup_current(((*ctx)).scope, (((*item_l6941_c11)).var_item).name, (((*item_l6941_c11)).var_item).name_len);
                     if (csym == nil)
                     {
-                        tmodc__semantic__semantic__semantic_error_at(item_l6936_c11, "semantic_register_var_decl: CONST not in scope after define");
+                        tmodc__semantic__semantic__semantic_error_at(item_l6941_c11, "semantic_register_var_decl: CONST not in scope after define");
                     }
-                    if (semantic_try_eval_const_expr(ctx, (((*item_l6936_c11)).var_item).initializer, &cval, nil))
+                    if (semantic_try_eval_const_expr(ctx, (((*item_l6941_c11)).var_item).initializer, &cval, nil))
                     {
                         ((*csym)).has_const_value = true;
                         ((*csym)).const_value = cval;
-                        ((*item_l6936_c11)).resolved_sym = csym;
+                        ((*item_l6941_c11)).resolved_sym = csym;
                     }
                 }
             }
@@ -7602,8 +7610,8 @@ static void semantic_switch_note(tmodc__semantic__semantic__pTSemanticContext ct
     {
         arr = (tmodc__arena__ppvoid)(*seen);
         {
-            const size_t __for_end_l7185_c6 = ((*seen_count));
-            for (i = 1; i <= __for_end_l7185_c6; i++)
+            const size_t __for_end_l7190_c6 = ((*seen_count));
+            for (i = 1; i <= __for_end_l7190_c6; i++)
             {
                 {
                     prev = (SwitchSeen*)(arr[i - 1]);
@@ -7738,8 +7746,8 @@ static void semantic_resolve_stmt(tmodc__semantic__semantic__pTSemanticContext c
                 }
             }
             {
-                const size_t __for_end_l7304_c7 = ((((*n)).for_stmt).invariant_count);
-                for (i = 1; i <= __for_end_l7304_c7; i++)
+                const size_t __for_end_l7309_c7 = ((((*n)).for_stmt).invariant_count);
+                for (i = 1; i <= __for_end_l7309_c7; i++)
                 {
                     {
                         semantic_resolve_expr(ctx, (((*n)).for_stmt).invariants[i - 1]);
@@ -7760,8 +7768,8 @@ static void semantic_resolve_stmt(tmodc__semantic__semantic__pTSemanticContext c
             semantic_resolve_expr(ctx, (((*n)).while_stmt).cond);
             semantic_bind_loop_bound(ctx, n, (((*n)).while_stmt).bound_expr);
             {
-                const size_t __for_end_l7317_c7 = ((((*n)).while_stmt).invariant_count);
-                for (i = 1; i <= __for_end_l7317_c7; i++)
+                const size_t __for_end_l7322_c7 = ((((*n)).while_stmt).invariant_count);
+                for (i = 1; i <= __for_end_l7322_c7; i++)
                 {
                     {
                         semantic_resolve_expr(ctx, (((*n)).while_stmt).invariants[i - 1]);
@@ -7777,8 +7785,8 @@ static void semantic_resolve_stmt(tmodc__semantic__semantic__pTSemanticContext c
             semantic_bind_loop_bound(ctx, n, (((*n)).repeat_until).bound_expr);
             semantic_resolve_expr(ctx, (((*n)).repeat_until).cond);
             {
-                const size_t __for_end_l7326_c7 = ((((*n)).repeat_until).invariant_count);
-                for (i = 1; i <= __for_end_l7326_c7; i++)
+                const size_t __for_end_l7331_c7 = ((((*n)).repeat_until).invariant_count);
+                for (i = 1; i <= __for_end_l7331_c7; i++)
                 {
                     {
                         semantic_resolve_expr(ctx, (((*n)).repeat_until).invariants[i - 1]);
@@ -7791,8 +7799,8 @@ static void semantic_resolve_stmt(tmodc__semantic__semantic__pTSemanticContext c
         {
             semantic_bind_loop_bound(ctx, n, (((*n)).loop_stmt).bound_expr);
             {
-                const size_t __for_end_l7332_c7 = ((((*n)).loop_stmt).invariant_count);
-                for (i = 1; i <= __for_end_l7332_c7; i++)
+                const size_t __for_end_l7337_c7 = ((((*n)).loop_stmt).invariant_count);
+                for (i = 1; i <= __for_end_l7337_c7; i++)
                 {
                     {
                         semantic_resolve_expr(ctx, (((*n)).loop_stmt).invariants[i - 1]);
@@ -7865,16 +7873,16 @@ static void semantic_resolve_stmt(tmodc__semantic__semantic__pTSemanticContext c
                 size_t seen_count = 0;
                 size_t seen_cap = 0;
                 {
-                    const size_t __for_end_l7382_c8 = ((((*n)).switch_stmt).case_count);
-                    for (i = 1; i <= __for_end_l7382_c8; i++)
+                    const size_t __for_end_l7387_c8 = ((((*n)).switch_stmt).case_count);
+                    for (i = 1; i <= __for_end_l7387_c8; i++)
                     {
                         {
                             sc = (((*n)).switch_stmt).cases[i - 1];
                             if (sc != nil)
                             {
                                 {
-                                    const size_t __for_end_l7385_c10 = (((*sc)).label_count);
-                                    for (j = 1; j <= __for_end_l7385_c10; j++)
+                                    const size_t __for_end_l7390_c10 = (((*sc)).label_count);
+                                    for (j = 1; j <= __for_end_l7390_c10; j++)
                                     {
                                         {
                                             semantic_resolve_expr(ctx, ((*sc)).labels[j - 1]);
@@ -7888,8 +7896,8 @@ static void semantic_resolve_stmt(tmodc__semantic__semantic__pTSemanticContext c
                     }
                 }
                 {
-                    const size_t __for_end_l7392_c8 = ((((*n)).switch_stmt).else_label_count);
-                    for (j = 1; j <= __for_end_l7392_c8; j++)
+                    const size_t __for_end_l7397_c8 = ((((*n)).switch_stmt).else_label_count);
+                    for (j = 1; j <= __for_end_l7397_c8; j++)
                     {
                         {
                             semantic_resolve_expr(ctx, (((*n)).switch_stmt).else_labels[j - 1]);
@@ -7929,8 +7937,8 @@ static void semantic_analyze_block_body(tmodc__semantic__semantic__pTSemanticCon
                 return;
     }
     {
-        const size_t __for_end_l7422_c5 = ((((*block)).block).require_count);
-        for (i = 1; i <= __for_end_l7422_c5; i++)
+        const size_t __for_end_l7427_c5 = ((((*block)).block).require_count);
+        for (i = 1; i <= __for_end_l7427_c5; i++)
         {
             {
                 semantic_resolve_expr(ctx, (((*block)).block).requires[i - 1]);
@@ -7938,31 +7946,31 @@ static void semantic_analyze_block_body(tmodc__semantic__semantic__pTSemanticCon
         }
     }
     {
-        const size_t __for_end_l7426_c5 = ((((*block)).block).count);
-        for (i = 1; i <= __for_end_l7426_c5; i++)
+        const size_t __for_end_l7431_c5 = ((((*block)).block).count);
+        for (i = 1; i <= __for_end_l7431_c5; i++)
         {
             {
-                tmodc__node__pNode stmt_l7427_c11 = (((*block)).block).stmts[i - 1];
-                if (stmt_l7427_c11 == nil)
+                tmodc__node__pNode stmt_l7432_c11 = (((*block)).block).stmts[i - 1];
+                if (stmt_l7432_c11 == nil)
                 {
                                         /* INVARIANT (on loop exit) */
                     continue;
                 }
-                switch (((*stmt_l7427_c11)).kind)
+                switch (((*stmt_l7432_c11)).kind)
                 {
                     case tmodc__node__NODE_VAR_DECL:
                     {
-                        semantic_register_var_decl(ctx, stmt_l7427_c11, tmodc__node__SYM_KIND_VAR);
+                        semantic_register_var_decl(ctx, stmt_l7432_c11, tmodc__node__SYM_KIND_VAR);
                     }
                     break;
                     case tmodc__node__NODE_CONST_DECL:
                     {
-                        semantic_register_var_decl(ctx, stmt_l7427_c11, tmodc__node__SYM_KIND_CONST);
+                        semantic_register_var_decl(ctx, stmt_l7432_c11, tmodc__node__SYM_KIND_CONST);
                     }
                     break;
                     case tmodc__node__NODE_LET_DECL:
                     {
-                        semantic_register_var_decl(ctx, stmt_l7427_c11, tmodc__node__SYM_KIND_LET);
+                        semantic_register_var_decl(ctx, stmt_l7432_c11, tmodc__node__SYM_KIND_LET);
                     }
                     break;
                     case tmodc__node__NODE_BLOCK:
@@ -7970,13 +7978,13 @@ static void semantic_analyze_block_body(tmodc__semantic__semantic__pTSemanticCon
                         inner = tmodc__semantic__symtab__symtab_create(((*ctx)).arena, ((*ctx)).scope);
                         saved = ((*ctx)).scope;
                         ((*ctx)).scope = inner;
-                        semantic_analyze_block_body(ctx, stmt_l7427_c11);
+                        semantic_analyze_block_body(ctx, stmt_l7432_c11);
                         ((*ctx)).scope = saved;
                     }
                     break;
                     default:
                     {
-                        semantic_resolve_stmt(ctx, stmt_l7427_c11);
+                        semantic_resolve_stmt(ctx, stmt_l7432_c11);
                     }
                     break;
                 }
@@ -7984,8 +7992,8 @@ static void semantic_analyze_block_body(tmodc__semantic__semantic__pTSemanticCon
         }
     }
     {
-        const size_t __for_end_l7468_c5 = ((((*block)).block).ensure_count);
-        for (i = 1; i <= __for_end_l7468_c5; i++)
+        const size_t __for_end_l7473_c5 = ((((*block)).block).ensure_count);
+        for (i = 1; i <= __for_end_l7473_c5; i++)
         {
             {
                 semantic_resolve_expr(ctx, (((*block)).block).ensures[i - 1]);
@@ -8138,8 +8146,8 @@ static void semantic_restamp_resolved_types(tmodc__semantic__semantic__pTSemanti
                 return;
     }
     {
-        const size_t __for_end_l7622_c5 = ((((*root)).program_decl).count);
-        for (i = 1; i <= __for_end_l7622_c5; i++)
+        const size_t __for_end_l7627_c5 = ((((*root)).program_decl).count);
+        for (i = 1; i <= __for_end_l7627_c5; i++)
         {
             {
                 decl = (((*root)).program_decl).decls[i - 1];
@@ -8173,8 +8181,8 @@ static void semantic_restamp_resolved_types(tmodc__semantic__semantic__pTSemanti
                         items = (((*decl)).let_decl).items;
                     }
                     {
-                        const size_t __for_end_l7643_c7 = (count);
-                        for (j = 1; j <= __for_end_l7643_c7; j++)
+                        const size_t __for_end_l7648_c7 = (count);
+                        for (j = 1; j <= __for_end_l7648_c7; j++)
                         {
                             {
                                 item = items[j - 1];
@@ -8204,8 +8212,8 @@ static void semantic_rebind_decl_initializers(tmodc__semantic__semantic__pTSeman
                 return;
     }
     {
-        const size_t __for_end_l7671_c5 = ((((*root)).program_decl).count);
-        for (i = 1; i <= __for_end_l7671_c5; i++)
+        const size_t __for_end_l7676_c5 = ((((*root)).program_decl).count);
+        for (i = 1; i <= __for_end_l7676_c5; i++)
         {
             {
                 decl = (((*root)).program_decl).decls[i - 1];
@@ -8235,8 +8243,8 @@ static void semantic_rebind_decl_initializers(tmodc__semantic__semantic__pTSeman
                     continue;
                 }
                 {
-                    const size_t __for_end_l7688_c6 = (count);
-                    for (j = 1; j <= __for_end_l7688_c6; j++)
+                    const size_t __for_end_l7693_c6 = (count);
+                    for (j = 1; j <= __for_end_l7693_c6; j++)
                     {
                         {
                             item = items[j - 1];
@@ -8261,8 +8269,8 @@ static size_t semantic_rec_index(TRecGraph* g, tmodc__node__pNode decl)
                 return ((*g)).count;
     }
     {
-        const size_t __for_end_l7710_c5 = (((*g)).count);
-        for (i = 1; i <= __for_end_l7710_c5; i++)
+        const size_t __for_end_l7715_c5 = (((*g)).count);
+        for (i = 1; i <= __for_end_l7715_c5; i++)
         {
             {
                 if (((*g)).decl[i - 1] == decl)
@@ -8329,8 +8337,8 @@ static void semantic_rec_walk(TRecGraph* g, size_t caller, tmodc__node__pNode n)
             semantic_rec_walk(g, caller, (((*n)).call).receiver_expr);
             semantic_rec_walk(g, caller, (((*n)).call).callee_expr);
             {
-                const size_t __for_end_l7774_c7 = ((((*n)).call).argc);
-                for (i = 1; i <= __for_end_l7774_c7; i++)
+                const size_t __for_end_l7779_c7 = ((((*n)).call).argc);
+                for (i = 1; i <= __for_end_l7779_c7; i++)
                 {
                     {
                         semantic_rec_walk(g, caller, (((*n)).call).args[i - 1]);
@@ -8343,8 +8351,8 @@ static void semantic_rec_walk(TRecGraph* g, size_t caller, tmodc__node__pNode n)
         case tmodc__node__NODE_BLOCK:
         {
             {
-                const size_t __for_end_l7780_c7 = ((((*n)).block).require_count);
-                for (i = 1; i <= __for_end_l7780_c7; i++)
+                const size_t __for_end_l7785_c7 = ((((*n)).block).require_count);
+                for (i = 1; i <= __for_end_l7785_c7; i++)
                 {
                     {
                         semantic_rec_walk(g, caller, (((*n)).block).requires[i - 1]);
@@ -8352,8 +8360,8 @@ static void semantic_rec_walk(TRecGraph* g, size_t caller, tmodc__node__pNode n)
                 }
             }
             {
-                const size_t __for_end_l7783_c7 = ((((*n)).block).count);
-                for (i = 1; i <= __for_end_l7783_c7; i++)
+                const size_t __for_end_l7788_c7 = ((((*n)).block).count);
+                for (i = 1; i <= __for_end_l7788_c7; i++)
                 {
                     {
                         semantic_rec_walk(g, caller, (((*n)).block).stmts[i - 1]);
@@ -8361,8 +8369,8 @@ static void semantic_rec_walk(TRecGraph* g, size_t caller, tmodc__node__pNode n)
                 }
             }
             {
-                const size_t __for_end_l7786_c7 = ((((*n)).block).defer_count);
-                for (i = 1; i <= __for_end_l7786_c7; i++)
+                const size_t __for_end_l7791_c7 = ((((*n)).block).defer_count);
+                for (i = 1; i <= __for_end_l7791_c7; i++)
                 {
                     {
                         semantic_rec_walk(g, caller, (((*n)).block).defers[i - 1]);
@@ -8370,8 +8378,8 @@ static void semantic_rec_walk(TRecGraph* g, size_t caller, tmodc__node__pNode n)
                 }
             }
             {
-                const size_t __for_end_l7789_c7 = ((((*n)).block).ensure_count);
-                for (i = 1; i <= __for_end_l7789_c7; i++)
+                const size_t __for_end_l7794_c7 = ((((*n)).block).ensure_count);
+                for (i = 1; i <= __for_end_l7794_c7; i++)
                 {
                     {
                         semantic_rec_walk(g, caller, (((*n)).block).ensures[i - 1]);
@@ -8385,8 +8393,8 @@ static void semantic_rec_walk(TRecGraph* g, size_t caller, tmodc__node__pNode n)
         case tmodc__node__NODE_LET_DECL:
         {
             {
-                const size_t __for_end_l7794_c7 = ((((*n)).var_decl).count);
-                for (i = 1; i <= __for_end_l7794_c7; i++)
+                const size_t __for_end_l7799_c7 = ((((*n)).var_decl).count);
+                for (i = 1; i <= __for_end_l7799_c7; i++)
                 {
                     {
                         if ((((*n)).var_decl).items[i - 1] != nil)
@@ -8430,8 +8438,8 @@ static void semantic_rec_walk(TRecGraph* g, size_t caller, tmodc__node__pNode n)
             semantic_rec_walk(g, caller, (((*n)).for_stmt).start_);
             semantic_rec_walk(g, caller, (((*n)).for_stmt).end_);
             {
-                const size_t __for_end_l7819_c7 = ((((*n)).for_stmt).invariant_count);
-                for (i = 1; i <= __for_end_l7819_c7; i++)
+                const size_t __for_end_l7824_c7 = ((((*n)).for_stmt).invariant_count);
+                for (i = 1; i <= __for_end_l7824_c7; i++)
                 {
                     {
                         semantic_rec_walk(g, caller, (((*n)).for_stmt).invariants[i - 1]);
@@ -8446,8 +8454,8 @@ static void semantic_rec_walk(TRecGraph* g, size_t caller, tmodc__node__pNode n)
             semantic_rec_walk(g, caller, (((*n)).while_stmt).cond);
             semantic_rec_walk(g, caller, (((*n)).while_stmt).bound_expr);
             {
-                const size_t __for_end_l7827_c7 = ((((*n)).while_stmt).invariant_count);
-                for (i = 1; i <= __for_end_l7827_c7; i++)
+                const size_t __for_end_l7832_c7 = ((((*n)).while_stmt).invariant_count);
+                for (i = 1; i <= __for_end_l7832_c7; i++)
                 {
                     {
                         semantic_rec_walk(g, caller, (((*n)).while_stmt).invariants[i - 1]);
@@ -8463,8 +8471,8 @@ static void semantic_rec_walk(TRecGraph* g, size_t caller, tmodc__node__pNode n)
             semantic_rec_walk(g, caller, (((*n)).repeat_until).cond);
             semantic_rec_walk(g, caller, (((*n)).repeat_until).bound_expr);
             {
-                const size_t __for_end_l7836_c7 = ((((*n)).repeat_until).invariant_count);
-                for (i = 1; i <= __for_end_l7836_c7; i++)
+                const size_t __for_end_l7841_c7 = ((((*n)).repeat_until).invariant_count);
+                for (i = 1; i <= __for_end_l7841_c7; i++)
                 {
                     {
                         semantic_rec_walk(g, caller, (((*n)).repeat_until).invariants[i - 1]);
@@ -8477,8 +8485,8 @@ static void semantic_rec_walk(TRecGraph* g, size_t caller, tmodc__node__pNode n)
         {
             semantic_rec_walk(g, caller, (((*n)).loop_stmt).bound_expr);
             {
-                const size_t __for_end_l7842_c7 = ((((*n)).loop_stmt).invariant_count);
-                for (i = 1; i <= __for_end_l7842_c7; i++)
+                const size_t __for_end_l7847_c7 = ((((*n)).loop_stmt).invariant_count);
+                for (i = 1; i <= __for_end_l7847_c7; i++)
                 {
                     {
                         semantic_rec_walk(g, caller, (((*n)).loop_stmt).invariants[i - 1]);
@@ -8503,8 +8511,8 @@ static void semantic_rec_walk(TRecGraph* g, size_t caller, tmodc__node__pNode n)
         {
             semantic_rec_walk(g, caller, (((*n)).switch_stmt).expr);
             {
-                const size_t __for_end_l7856_c7 = ((((*n)).switch_stmt).case_count);
-                for (i = 1; i <= __for_end_l7856_c7; i++)
+                const size_t __for_end_l7861_c7 = ((((*n)).switch_stmt).case_count);
+                for (i = 1; i <= __for_end_l7861_c7; i++)
                 {
                     {
                         sc = (((*n)).switch_stmt).cases[i - 1];
@@ -8512,8 +8520,8 @@ static void semantic_rec_walk(TRecGraph* g, size_t caller, tmodc__node__pNode n)
                         {
                             size_t j = 0;
                             {
-                                const size_t __for_end_l7861_c9 = (((*sc)).label_count);
-                                for (j = 1; j <= __for_end_l7861_c9; j++)
+                                const size_t __for_end_l7866_c9 = (((*sc)).label_count);
+                                for (j = 1; j <= __for_end_l7866_c9; j++)
                                 {
                                     {
                                         semantic_rec_walk(g, caller, ((*sc)).labels[j - 1]);
@@ -8526,8 +8534,8 @@ static void semantic_rec_walk(TRecGraph* g, size_t caller, tmodc__node__pNode n)
                 }
             }
             {
-                const size_t __for_end_l7867_c7 = ((((*n)).switch_stmt).else_label_count);
-                for (i = 1; i <= __for_end_l7867_c7; i++)
+                const size_t __for_end_l7872_c7 = ((((*n)).switch_stmt).else_label_count);
+                for (i = 1; i <= __for_end_l7872_c7; i++)
                 {
                     {
                         semantic_rec_walk(g, caller, (((*n)).switch_stmt).else_labels[i - 1]);
@@ -8580,8 +8588,8 @@ static void semantic_rec_walk(TRecGraph* g, size_t caller, tmodc__node__pNode n)
         case tmodc__node__NODE_ARRAY_LITERAL:
         {
             {
-                const size_t __for_end_l7899_c7 = ((((*n)).array_literal).count);
-                for (i = 1; i <= __for_end_l7899_c7; i++)
+                const size_t __for_end_l7904_c7 = ((((*n)).array_literal).count);
+                for (i = 1; i <= __for_end_l7904_c7; i++)
                 {
                     {
                         semantic_rec_walk(g, caller, (((*n)).array_literal).elements[i - 1]);
@@ -8611,8 +8619,8 @@ static void semantic_rec_bodies(TRecGraph* g, tmodc__node__pNode root)
     size_t i = 0;
     tmodc__node__pNode body = nil;
     {
-        const size_t __for_end_l7919_c5 = (((*g)).count);
-        for (i = 1; i <= __for_end_l7919_c5; i++)
+        const size_t __for_end_l7924_c5 = (((*g)).count);
+        for (i = 1; i <= __for_end_l7924_c5; i++)
         {
             {
                 if (((*g)).decl[i - 1] == ((*g)).entry)
@@ -8650,8 +8658,8 @@ static void semantic_rec_fail(TRecGraph* g, size_t callee, tmodc__node__pNode at
     }
     origin = ((*g)).frame_n;
     {
-        const size_t __for_end_l7953_c5 = (((*g)).frame_n);
-        for (i = 1; i <= __for_end_l7953_c5; i++)
+        const size_t __for_end_l7958_c5 = (((*g)).frame_n);
+        for (i = 1; i <= __for_end_l7958_c5; i++)
         {
             {
                 if ((((*g)).frame[i - 1]).node == callee)
@@ -8668,8 +8676,8 @@ static void semantic_rec_fail(TRecGraph* g, size_t callee, tmodc__node__pNode at
         origin = ((*g)).frame_n - 1;
     }
     {
-        const size_t __for_end_l7963_c5 = (((*g)).frame_n);
-        for (i = origin + 1; i <= __for_end_l7963_c5; i++)
+        const size_t __for_end_l7968_c5 = (((*g)).frame_n);
+        for (i = origin + 1; i <= __for_end_l7968_c5; i++)
         {
             {
                 k = (((*g)).frame[i - 1]).node;
@@ -8689,8 +8697,8 @@ static void semantic_rec_fail(TRecGraph* g, size_t callee, tmodc__node__pNode at
     }
     dest = callee;
     {
-        const size_t __for_end_l7976_c5 = (((*g)).edge_count[bad]);
-        for (e = 1; e <= __for_end_l7976_c5; e++)
+        const size_t __for_end_l7981_c5 = (((*g)).edge_count[bad]);
+        for (e = 1; e <= __for_end_l7981_c5; e++)
         {
             {
                 slot = ((*g)).edge_start[bad] + (e - 1);
@@ -8782,8 +8790,8 @@ static void semantic_check_mutual(tmodc__semantic__semantic__pTSemanticContext c
     (g).edge_n = 0;
     (g).frame_n = 0;
     {
-        const size_t __for_end_l8061_c5 = (256);
-        for (i = 1; i <= __for_end_l8061_c5; i++)
+        const size_t __for_end_l8066_c5 = (256);
+        for (i = 1; i <= __for_end_l8066_c5; i++)
         {
             {
                 (g).decl[i - 1] = nil;
@@ -8794,8 +8802,8 @@ static void semantic_check_mutual(tmodc__semantic__semantic__pTSemanticContext c
         }
     }
     {
-        const size_t __for_end_l8068_c5 = ((((*root)).program_decl).count);
-        for (i = 1; i <= __for_end_l8068_c5; i++)
+        const size_t __for_end_l8073_c5 = ((((*root)).program_decl).count);
+        for (i = 1; i <= __for_end_l8073_c5; i++)
         {
             {
                 d = (((*root)).program_decl).decls[i - 1];
@@ -8827,8 +8835,8 @@ static void semantic_check_mutual(tmodc__semantic__semantic__pTSemanticContext c
     semantic_rec_bodies(&g, root);
     nedges = (g).edge_n;
     {
-        const size_t __for_end_l8093_c5 = ((g).count);
-        for (i = 1; i <= __for_end_l8093_c5; i++)
+        const size_t __for_end_l8098_c5 = ((g).count);
+        for (i = 1; i <= __for_end_l8098_c5; i++)
         {
             {
                 (g).edge_start[i - 1] = pos;
@@ -8845,8 +8853,8 @@ static void semantic_check_mutual(tmodc__semantic__semantic__pTSemanticContext c
     (g).filling = true;
     semantic_rec_bodies(&g, root);
     {
-        const size_t __for_end_l8105_c5 = ((g).count);
-        for (i = 1; i <= __for_end_l8105_c5; i++)
+        const size_t __for_end_l8110_c5 = ((g).count);
+        for (i = 1; i <= __for_end_l8110_c5; i++)
         {
             {
                 if ((g).color[i - 1] == 0)
@@ -8874,8 +8882,8 @@ static void semantic_note_slice_call(tmodc__semantic__semantic__pTSemanticContex
     if ((((*call)).call).argc > 0 && (((*call)).call).args != nil)
     {
         {
-            const size_t __for_end_l8130_c6 = ((((*call)).call).argc);
-            for (i = 1; i <= __for_end_l8130_c6; i++)
+            const size_t __for_end_l8135_c6 = ((((*call)).call).argc);
+            for (i = 1; i <= __for_end_l8135_c6; i++)
             {
                 {
                     if (semantic_slice_points_local(ctx, (((*call)).call).args[i - 1]))
@@ -8901,8 +8909,8 @@ static void semantic_check_slice_calls(tmodc__semantic__semantic__pTSemanticCont
     (g).filling = false;
     (g).ctx = ctx;
     {
-        const size_t __for_end_l8155_c5 = ((((*root)).program_decl).count);
-        for (i = 1; i <= __for_end_l8155_c5; i++)
+        const size_t __for_end_l8160_c5 = ((((*root)).program_decl).count);
+        for (i = 1; i <= __for_end_l8160_c5; i++)
         {
             {
                 d = (((*root)).program_decl).decls[i - 1];
@@ -8935,8 +8943,8 @@ static bool semantic_rec_on_stack(TRecGraph* g, size_t origin, size_t node)
 {
     size_t i = 0;
     {
-        const size_t __for_end_l8192_c5 = (((*g)).frame_n);
-        for (i = origin + 1; i <= __for_end_l8192_c5; i++)
+        const size_t __for_end_l8197_c5 = (((*g)).frame_n);
+        for (i = origin + 1; i <= __for_end_l8197_c5; i++)
         {
             {
                 if ((((*g)).frame[i - 1]).node == node)
@@ -9003,27 +9011,27 @@ static void semantic_analyze_program(tmodc__semantic__semantic__pTSemanticContex
     ((*ctx)).unit_name_len = (((*root)).program_decl).name_len;
     semantic_register_prelude(ctx);
     {
-        const size_t __for_end_l8265_c5 = ((((*root)).program_decl).count);
-        for (i = 1; i <= __for_end_l8265_c5; i++)
+        const size_t __for_end_l8270_c5 = ((((*root)).program_decl).count);
+        for (i = 1; i <= __for_end_l8270_c5; i++)
         {
             {
-                tmodc__node__pNode decl_l8266_c11 = (((*root)).program_decl).decls[i - 1];
-                if (decl_l8266_c11 != nil && ((*decl_l8266_c11)).kind == tmodc__node__NODE_IMPORT)
+                tmodc__node__pNode decl_l8271_c11 = (((*root)).program_decl).decls[i - 1];
+                if (decl_l8271_c11 != nil && ((*decl_l8271_c11)).kind == tmodc__node__NODE_IMPORT)
                 {
-                    semantic_register_import(ctx, root, decl_l8266_c11);
+                    semantic_register_import(ctx, root, decl_l8271_c11);
                 }
             }
         }
     }
     {
-        const size_t __for_end_l8273_c5 = ((((*root)).program_decl).count);
-        for (i = 1; i <= __for_end_l8273_c5; i++)
+        const size_t __for_end_l8278_c5 = ((((*root)).program_decl).count);
+        for (i = 1; i <= __for_end_l8278_c5; i++)
         {
             {
-                tmodc__node__pNode decl_l8274_c11 = (((*root)).program_decl).decls[i - 1];
-                if (decl_l8274_c11 != nil && ((*decl_l8274_c11)).kind != tmodc__node__NODE_IMPORT)
+                tmodc__node__pNode decl_l8279_c11 = (((*root)).program_decl).decls[i - 1];
+                if (decl_l8279_c11 != nil && ((*decl_l8279_c11)).kind != tmodc__node__NODE_IMPORT)
                 {
-                    tmodc__semantic__semantic__semantic_register_decl(ctx, decl_l8274_c11);
+                    tmodc__semantic__semantic__semantic_register_decl(ctx, decl_l8279_c11);
                 }
             }
         }
@@ -9048,30 +9056,30 @@ static void semantic_analyze_program(tmodc__semantic__semantic__pTSemanticContex
     if ((((*root)).program_decl).unit_kind == tmodc__lexer__Lexer__TOK_KEYWORD_HEADER)
     {
         {
-            const size_t __for_end_l8302_c6 = ((((*root)).program_decl).count);
-            for (i = 1; i <= __for_end_l8302_c6; i++)
+            const size_t __for_end_l8307_c6 = ((((*root)).program_decl).count);
+            for (i = 1; i <= __for_end_l8307_c6; i++)
             {
                 {
-                    tmodc__node__pNode decl_l8303_c12 = (((*root)).program_decl).decls[i - 1];
-                    if (decl_l8303_c12 != nil && (((*decl_l8303_c12)).kind == tmodc__node__NODE_PROC_DECL || ((*decl_l8303_c12)).kind == tmodc__node__NODE_FUNC_DECL) && (((*decl_l8303_c12)).proc_decl).body != nil)
+                    tmodc__node__pNode decl_l8308_c12 = (((*root)).program_decl).decls[i - 1];
+                    if (decl_l8308_c12 != nil && (((*decl_l8308_c12)).kind == tmodc__node__NODE_PROC_DECL || ((*decl_l8308_c12)).kind == tmodc__node__NODE_FUNC_DECL) && (((*decl_l8308_c12)).proc_decl).body != nil)
                     {
-                        tmodc__semantic__semantic__semantic_error_at((((*decl_l8303_c12)).proc_decl).body, "BEGIN is not allowed in a HEADER unit");
+                        tmodc__semantic__semantic__semantic_error_at((((*decl_l8308_c12)).proc_decl).body, "BEGIN is not allowed in a HEADER unit");
                     }
                 }
             }
         }
     }
     {
-        const size_t __for_end_l8313_c5 = ((((*root)).program_decl).count);
-        for (i = 1; i <= __for_end_l8313_c5; i++)
+        const size_t __for_end_l8318_c5 = ((((*root)).program_decl).count);
+        for (i = 1; i <= __for_end_l8318_c5; i++)
         {
             {
-                tmodc__node__pNode decl_l8314_c11 = (((*root)).program_decl).decls[i - 1];
-                if (decl_l8314_c11 != nil)
+                tmodc__node__pNode decl_l8319_c11 = (((*root)).program_decl).decls[i - 1];
+                if (decl_l8319_c11 != nil)
                 {
-                    if (((*decl_l8314_c11)).kind == tmodc__node__NODE_PROC_DECL || ((*decl_l8314_c11)).kind == tmodc__node__NODE_FUNC_DECL)
+                    if (((*decl_l8319_c11)).kind == tmodc__node__NODE_PROC_DECL || ((*decl_l8319_c11)).kind == tmodc__node__NODE_FUNC_DECL)
                     {
-                        semantic_analyze_proc(ctx, decl_l8314_c11, global);
+                        semantic_analyze_proc(ctx, decl_l8319_c11, global);
                     }
                 }
             }
