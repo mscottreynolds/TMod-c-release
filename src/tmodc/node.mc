@@ -490,13 +490,15 @@ export type TArrayIndex = struct
 	array_: 		^TNode 		// left side (ident, fields, etc.)
 	index: 			^TNode 		// Index expression
 	auto_deref: 	bool 		// Oberon p[i]: left is ^array; emit (*(p))[i]
-	range_end:		^TNode 		// nil: a[i]. Otherwise a[index..range_end]
-	range_elem: 	^TType 		// element of base[start] when range_end is set
+	range_end:		^TNode 		// set for a[i..j] and a[..<j]. Nil for a[i], a[i..], a[..]
+	range_half: 	bool 		// true: a[i..<j]. Length is end - start
+	range_elem: 	^TType 		// element of base[start] when this index is a range
 	range_id: 		int 		// >0 when a slice formal accepted this range
 	base_slice: 	bool 		// base lowers to the slice struct; emit .ptr
 	slice_result: 	bool 		// this index expression is a slice struct
 	slice_temp:		int 		// >0: stored in __tmc_svN before .ptr and .length
 	slice_elem: 	^TType 		// element of that stored slice
+	range_to_end: 	bool 		// true: a[i..] or a[..]. End is the last element
 end
 
 (** Field access *)
@@ -1066,11 +1068,16 @@ begin
 			node_print(n.array_index.array_, indent + 1)
 			if n.array_index.index <> nil then
 				node_print(n.array_index.index, indent + 1)
-			else
+			elsif not n.array_index.range_to_end then
 				printf("[]\n")
 			end
 			if n.array_index.range_end <> nil then
+				if n.array_index.range_half then
+					printf("..<\n")
+				end
 				node_print(n.array_index.range_end, indent + 1)
+			elsif n.array_index.range_to_end then
+				printf("..\n")
 			end
 
 		case NODE_FIELD_DECL:

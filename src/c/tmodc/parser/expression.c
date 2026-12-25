@@ -879,29 +879,62 @@ tmodc__node__pNode tmodc__parser__expression__parse_array_literal(tmodc__parser_
 }
 
 /**
- * Parse array indexing: left [ index ], left [], or left [ start .. end ].
- * Empty brackets are the stored pointer. The range is only legal as a slice actual.
+ * Parse array indexing: left [ index], left [], left [ start .. end ].
+ * left [ start ..< end ], left [ start .. ], or left [ .. ].
+ * Empty brackets are the stored pointer. a[..] is the whole valu.
+ * The range is only legal as a slice actual.
  */
 tmodc__node__pNode tmodc__parser__expression__parse_array_index(tmodc__parser__parser_common__pParser p, tmodc__node__pNode left)
 {
     tmodc__lexer__Lexer__TToken bracket = ((*p)).current;
     tmodc__node__pNode index_expr = nil;
     tmodc__node__pNode range_end = nil;
+    bool half = false;
+    bool to_end = false;
     tmodc__node__pNode n = nil;
     tmodc__parser__parser_common__advance(p);
     if (!tmodc__parser__parser_common__check(p, tmodc__lexer__Lexer__TOK_RBRACKET))
     {
-        index_expr = tmodc__parser__parser_main__TParser__parse_expr(&(*p));
-        if (index_expr == nil)
+        if (tmodc__parser__parser_common__check(p, tmodc__lexer__Lexer__TOK_DOT_DOT_LT))
         {
-            tmodc__parser__parser_common__error_at(p, "parse_array_index: expected index expression inside []", true);
+            tmodc__parser__parser_common__error_at(p, "parse_array_index: half-open range requires a start and an end", true);
         }
-        if (tmodc__parser__parser_common__match(p, tmodc__lexer__Lexer__TOK_DOT_DOT))
+        if (tmodc__parser__parser_common__check(p, tmodc__lexer__Lexer__TOK_DOT_DOT))
         {
-            range_end = tmodc__parser__parser_main__TParser__parse_expr(&(*p));
-            if (range_end == nil)
+            tmodc__parser__parser_common__advance(p);
+            if (!tmodc__parser__parser_common__check(p, tmodc__lexer__Lexer__TOK_RBRACKET))
             {
-                tmodc__parser__parser_common__error_at(p, "parse_array_index: expected end expression after '..'", true);
+                tmodc__parser__parser_common__error_at(p, "parse_array_index: range start is required before '..'", true);
+            }
+            to_end = true;
+        }
+        else
+        {
+            index_expr = tmodc__parser__parser_main__TParser__parse_expr(&(*p));
+            if (index_expr == nil)
+            {
+                tmodc__parser__parser_common__error_at(p, "parse_array_index: expected index expression inside []", true);
+            }
+            if (tmodc__parser__parser_common__check(p, tmodc__lexer__Lexer__TOK_DOT_DOT) || tmodc__parser__parser_common__check(p, tmodc__lexer__Lexer__TOK_DOT_DOT_LT))
+            {
+                half = tmodc__parser__parser_common__check(p, tmodc__lexer__Lexer__TOK_DOT_DOT_LT);
+                tmodc__parser__parser_common__advance(p);
+                if (tmodc__parser__parser_common__check(p, tmodc__lexer__Lexer__TOK_RBRACKET))
+                {
+                    if (half)
+                    {
+                        tmodc__parser__parser_common__error_at(p, "parse_array_index: half-open range requires an end", true);
+                    }
+                    to_end = true;
+                }
+                else
+                {
+                    range_end = tmodc__parser__parser_main__TParser__parse_expr(&(*p));
+                    if (range_end == nil)
+                    {
+                        tmodc__parser__parser_common__error_at(p, "parse_array_index: expected end expression after '..' or '..<'", true);
+                    }
+                }
             }
         }
     }
@@ -910,6 +943,8 @@ tmodc__node__pNode tmodc__parser__expression__parse_array_index(tmodc__parser__p
     (((*n)).array_index).array_ = left;
     (((*n)).array_index).index = index_expr;
     (((*n)).array_index).range_end = range_end;
+    (((*n)).array_index).range_half = half;
+    (((*n)).array_index).range_to_end = to_end;
         return n;
 }
 

@@ -468,11 +468,15 @@ prefix-op = "NOT" | "!" | "~" | "+" | "-" | "^";
 
 postfix-expression = primary-expression
     { "[" expression "]"
-        (* Also "[" expression ".." expression "]". Inclusive slice actual.
+        (* Also "[" expression ".." expression "]" and
+           "[" expression "..<" expression "]".
+           Inclusive length is end - start + 1. Half-open length is end - start.
+           "[" [ expression ] ".." "]" is a[i..] and a[..] (0.29.2.301).
+           a[..j] is not a form. "..<" requires both ends.
+           "[" "]" is the stored pointer and is not a[..] (0.28.1.275).
            On := and return the range is a slice value (0.28.1.279).
            "[" expression "]" on a slice variable is s.ptr[i] (0.28.1.280).
            const array[] of T freezes the pointer and the count (0.28.1.281).
-           "[" "]" is s[], the stored pointer, on a bare slice (0.28.1.275).
            A field array[] uses the same spellings (0.28.1.283).
            One nested level uses .ptr (0.28.1.284).
            Language Report §5.4. *)
@@ -498,7 +502,7 @@ primary-expression = identifier
     | countof-expression
     | type-qualified-call ;
 
-range-expression = additive-expression ".." additive-expression ; (* inclusive. Free form and case labels stay unparsed. The bracket slice is implemented, §5.4. *)
+range-expression = additive-expression ".." additive-expression ; (* inclusive. Free form and case labels stay unparsed. The bracket slice is implemented, §5.4. Half-open "..<" and an omitted end are bracket forms only. *)
 
 array-literal = "{" [ expression { "," expression } ] [","] "}" ;
 

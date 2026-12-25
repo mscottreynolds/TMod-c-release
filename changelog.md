@@ -2,6 +2,16 @@
 
 > **Rebrand (July 2026):** Public name **TMod-c**; legacy **Mod-c** during transition. Compiler binary target: **`tmodc`** ( **`modc`** alias retained).
 
+## Version 0.29.2.301
+- **Half-open slice.** `a[i..<j]` has length `end - start`, clamped at 0. `a[0..<4]` is `a[0..3]`. `a[i..<i]` is empty. `a[0..<countof(a)]` is the whole array. Inclusive `a[i..j]` is unchanged. `for … to` stays inclusive. `...` stays the variadic formal.
+- The length is `__tmodc_range_len(lo, hi, incl)`. `incl` is 1 for `..` and 0 for `..<`. One helper covers both, so an unused static is not emitted. The stamp stays `-3`. The address rule, the const checks, and the lifetime checks stay. There is no bounds check.
+- **Omitted end.** `a[i..]` is `a[i..countof(a) - 1]`. `a[..]` is `a[0..countof(a) - 1]`. The omitted end is passed as that last index with `incl` 1. `a[]` stays the stored pointer. `a[..j]`, `a[i..<]`, and `a[..<]` are parse errors.
+- The base has a length: a string literal, a complete `array[N]` (a name, a field, or an index of that array), a slice formal, a slice value, or a call that returns a slice. A `string` variable, a `^T`, and `array[*]` are `semantic_resolve_expr: omitted range end requires a length`. A string literal's last index is `((integer)sizeof("…") - 2)`. A named `array[N]`, including a formal, uses `N - 1`, because a C parameter `array[N]` decays to a pointer. A call, a field, or an index used as that base is stored once in `__tmc_svN` before `.ptr` and `.length` are read.
+- `countof(a[i..])` and `a[i..][k]` stay errors. A free `1..10` and a `case` label stay unparsed.
+- **Tests:** `tests/test_slice_half.mc`, `tests/test_slice_tail.mc`. `tests/test3_slice_half.mc`, `tests/test3_slice_tail.mc`, and `tests/test3_slice_open.mc` must fail.
+- The user reported `make clean-all all test-all selfhost bootstrap promote` runs clean on all compiler chains, and promoted **0.29.2.301**. Stem **0.29.2**. `Makefile` `VERSION` is **0.29.2**. Branch **`TMod-c_0.29`**. Build **301**.
+- Docs this round: `changelog.md`, `CURRENT.md`, `README.md`, `docs/language-report.md`, `docs/syntax-ebnf.md`, `docs/grok_report-20261224-1635.md`, and the append in `docs/project_bible.md`.
+
 ## Version 0.29.2.300
 - **Longer slice lifetime.** A slice copied into a variable that outlives the storage is `semantic_note_slice_lifetime: slice of a local outlives that local`. `s := buf[0..3]` is that error when `s` is outside the block that declares `buf`. `held := buf` is that error when `held` is file-scope. A copy inside one block stays legal. A later copy from a file-scope array does not undo the earlier copy.
 - A same-unit procedure that stores a slice formal, or a slice copied from one, outside its body is marked. `keep(buf)` is `semantic_note_slice_call: slice of a local outlives that local` when `buf` is a local array. `keep(file_word)` and `keep` of a formal stay legal. An imported procedure is only an `.mh` prototype. A field is not followed. A procedure that only passes its formal onward is not marked. There is no codegen change.

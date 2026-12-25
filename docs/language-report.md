@@ -759,20 +759,23 @@ A formal stays the lowering above: `T *` and a hidden `integer`. A function resu
 
 #### Index range *Implemented (0.27.12.270)*
 
-`a[i..j]` is an inclusive view, the same bounds as `for … to`. Both ends are required. Each side is a full expression, so `a[i + 1..j - 1]` is `(i + 1)` through `(j - 1)`. The length is `end - start + 1`. A free `1..10` and a `case` label stay deferred. `for` keeps `to` and `downto`.
+`a[i..j]` is an inclusive view, the same bounds as `for … to`. Each written side is a full expression, so `a[i + 1..j - 1]` is `(i + 1)` through `(j - 1)`. The length is `end - start + 1`. `a[i..<j]` is half-open (*0.29.2.301*). Its length is `end - start`, so `a[0..<4]` is `a[0..3]`, `a[i..<i]` is empty, and `a[0..<countof(a)]` is the whole array. A free `1..10` and a `case` label stay deferred. `for` keeps `to` and `downto`.
 
 The range is a slice actual. A direct call, a procedure variable, and a callable field accept it. `s := a[i..j]` and `return a[i..j]` copy the view when the destination is that slice (*0.28.1.279*). `countof(a[i..j])` and `a[i..j][k]` are errors. The base is any value that already allows one index: a fixed array, a slice formal, a slice value, a `^T`, a `string`, or a flexible array member. A slice value uses its stored pointer, and the length is not checked against `countof` of that slice (*0.29.2.298*). A call in that base runs once. The element type is the type of `base[start]`, including const. A `string` or a string literal matches `const char[]`. A mutable array matches `char[]` and `const char[]`. A const base does not match a plain `char[]`, and it does not match a `VAR` or `REF` formal. A range does not match a fixed `array[N]` formal. For a `VAR` or `REF` open-array formal the pointer is already `&base[start]`. The call does not add a second `@`.
 
-Base, start, and end are evaluated once, left to right. The length arithmetic is signed `integer`. Overflow wraps like a C `int`. When the result is negative, the count is 0:
+`a[i..]` is `a[i..countof(a) - 1]` (*0.29.2.301*). `a[..]` is `a[0..countof(a) - 1]`. The omitted end is that last index, and the length still uses the inclusive form. The base has a length: a string literal, a complete `array[N]` (a name, a field, or an index of that array), a slice formal, a slice value, or a call that returns a slice. A `string` variable, a `^T`, and `array[*]` are `semantic_resolve_expr: omitted range end requires a length`. `a[..j]`, `a[i..<]`, and `a[..<]` are parse errors. `a[]` remains the stored pointer. `countof(a[i..])` and `a[i..][k]` stay errors. A call used as that base runs once.
+
+A written start, the base, and a written end are evaluated once, left to right. The length arithmetic is signed `integer`. Overflow wraps like a C `int`. `__incl` is 1 for `..` and 0 for `..<`. An omitted end passes the last index as `__hi` and `__incl` as 1. When the result is negative, the count is 0:
 
 ```c
-integer __n = __hi - __lo + 1;
+integer __n;
+__n = __hi - __lo + __incl;
 if (__n < 0) __n = 0;
 ```
 
-If that count is 0 and the start is negative, the address is the base. `[0..-1]` does not form `&base[-1]`. Any other start is `&base[start]`, including a negative start with a positive count and a start past the object. The compiler does not check the start against a known length, at compile time or at run time, and it does not call `strlen`. `"hello world"[0..10]` is the 11 letters. `[0..4]` lowers to `&"hello world"[0]` and `5`. There is no step, no from-the-end index, no reversed view, and no comparison of a range with a string.
+If that count is 0 and the start is negative, the address is the base. `[0..-1]` does not form `&base[-1]`. Any other start is `&base[start]`, including a negative start with a positive count and a start past the object. The compiler does not check the start against a known length, at compile time or at run time, and it does not call `strlen`. `"hello world"[0..10]` is the 11 letters. `[0..4]` lowers to `&"hello world"[0]` and `5`. A string literal's last index is `((integer)sizeof("…") - 2)`, because `sizeof` counts the trailing null. `""[..]` has last index `-1` and length 0. A named `array[N]`, including a formal, uses `N - 1`. A C parameter `array[N]` decays to a pointer, so `sizeof` of that name is not the element count. There is no step, no from-the-end index, no reversed view, and no comparison of a range with a string.
 
-The length is the function `__tmodc_range_len`. The call's hidden-length stamp is `-3`, so a count of 0 is still passed. The base, the start, and the end are stored once, in that order, immediately before the call. Another argument of the same call is evaluated when the call runs.
+That function is `__tmodc_range_len(lo, hi, incl)`. The call's hidden-length stamp is `-3`, so a count of 0 is still passed. The base, the start, and the end are stored once, in that order, immediately before the call. An omitted end stores the base, then reads the length from that stored value when the base is a call, a field, or an index. Another argument of the same call is evaluated when the call runs.
 
 Hosted `main` stays `int main(int argc, char **argv)`, or `(void)` when the program has no parameters. The program function gains the length. The wrapper does not copy the program list onto `main`.
 
@@ -1852,6 +1855,7 @@ Do not maintain a second full EBNF elsewhere.
 | 21 December 2026 | **§5.4 slice of a slice (0.29.2.298):** `s[i..j]` on a slice value copies that view. The length is `__tmodc_range_len` and is not checked against `countof(s)`. The address is the slice pointer. `const` on the slice does not freeze the elements. A call used as the base runs once. |
 | 23 December 2026 | **§5.4 local slice (0.29.2.299):** a returned slice must not point at an automatic array of this function. `s := buf[i..j]` inside the function is kept. A later safe copy clears the mark. A call fails when the receiver or any argument points into this frame. A field is not followed. |
 | 23 December 2026 | **§5.4 longer slice lifetime (0.29.2.300):** a copy into a variable outside the storing block is rejected. `keep(buf)` is rejected when that procedure stores a slice formal outside its body. `keep(file_word)` stays legal. A field is not followed. |
+| 24 December 2026 | **§5.4 half-open range and omitted end (0.29.2.301):** `a[i..<j]` is half-open. `a[i..]` and `a[..]` take the last element as the inclusive end. `a[..j]` and `a[i..<]` are parse errors. `a[]` stays the stored pointer. |
 
 ---
 

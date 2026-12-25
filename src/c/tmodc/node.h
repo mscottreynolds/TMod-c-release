@@ -704,12 +704,14 @@ typedef struct tmodc__node__TArrayIndex {
     tmodc__node__TNode* index;
     bool auto_deref;
     tmodc__node__TNode* range_end;
+    bool range_half;
     tmodc__ttype__TType* range_elem;
     int range_id;
     bool base_slice;
     bool slice_result;
     int slice_temp;
     tmodc__ttype__TType* slice_elem;
+    bool range_to_end;
 } tmodc__node__TArrayIndex;
 
 /** Field access */

@@ -197,8 +197,10 @@ tmodc__node__pNode tmodc__parser__expression__parse_call(tmodc__parser__parser_c
 tmodc__node__pNode tmodc__parser__expression__parse_array_literal(tmodc__parser__parser_common__pParser p);
 
 /**
- * Parse array indexing: left [ index ], left [], or left [ start .. end ].
- * Empty brackets are the stored pointer. The range is only legal as a slice actual.
+ * Parse array indexing: left [ index], left [], left [ start .. end ].
+ * left [ start ..< end ], left [ start .. ], or left [ .. ].
+ * Empty brackets are the stored pointer. a[..] is the whole valu.
+ * The range is only legal as a slice actual.
  */
 
 /* === PROC/FUNC EXPORT === */

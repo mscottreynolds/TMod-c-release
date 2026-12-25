@@ -27,7 +27,7 @@ IMPORT TOK_AT, TokenKind, TOK_COLON_EQ, TOK_ADD_EQ, TOK_SUB_EQ, TOK_MUL_EQ, TOK_
     TOK_MOD_EQ, TOK_AND_EQ, TOK_OR_EQ, TOK_BITWISE_NOT_EQ, TOK_LSHIFT_EQ, TOK_RSHIFT_EQ, 
     TOK_KEYWORD_DIV, TOK_POWER, TOK_KEYWORD_AND, TOK_KEYWORD_OR, TOK_KEYWORD_MOD, 
     TOK_KEYWORD_XOR, TOK_KEYWORD_IN, TOK_ADD, TOK_SUB, TOK_MUL,
-    TokenKind::to_string, TOK_CARET, TOK_KEYWORD_NOT, TOK_NUMBER, TOK_REAL,
+    TokenKind::to_string, TOK_CARET, TOK_KEYWORD_NOT, TOK_NUMBER, TOK_STRING, TOK_REAL,
     from tmodc.lexer.Lexer
 import mh_path_is_mh, mh_format_h_include,
     from tmodc.mh.mh_reader    
@@ -1396,7 +1396,8 @@ begin
             d := d.paren.expr
         end
     end
-    if d <> nil and d.kind == NODE_ARRAY_INDEX and d.array_index.range_end <> nil then
+    if d <> nil and d.kind == NODE_ARRAY_INDEX and
+            (d.array_index.range_end <> nil or d.array_index.range_to_end) then
         return d
     end
     return nil
@@ -1413,22 +1414,122 @@ end codegen_emit_range_num
 
 
 (*
- * Assign base, start, and end once, then the clamped lenght.
+ * Last index of a[i..] or a[..]. The caller wraps this in the hi parens.
+ * A string literal counts the trailing null, so the last index is sizeof - 2.
+ * A named array[N], including a formal, uses the folded count. C decays
+ * that formal to a pointer, and sizeof of the name would be the pointer.
+ *)
+recursive procedure codegen_emit_range_last(rng: const ^TNode, ctx: CodegenContext)
+begin
+    var base: const ^TNode = nil
+    var id: const ^TNode = nil
+    var sym: const ^TSymbol = nil
+    var n: int = 0
+    var tid: int = 0
+    var buf: array[64] of char
+
+    if rng == nil then
+        fprintf(stderr, "ERROR: codegen_emit_range_last: omitted end has no base\n")
+        exit(1)
+    end
+    base := rng.array_index.array_
+    while base <> nil and base.kind == NODE_PAREN do
+        base := base.paren.expr
+    end
+    if base == nil then
+        fprintf(stderr, "ERROR: codegen_emit_range_last: omitted range has no base\n")
+        exit(1)
+    end
+    if base.kind == NODE_LITERAL and base.token.kind == TOK_STRING then
+        dynbuf_append(ctx.out, "((integer)sizeof(")
+        codegen_common_emit_literal(base, ctx)
+        dynbuf_append(ctx.out, ") - 2)")
+        return
+    end
+    id := codegen_bare_slice_ident(base)
+    if id <> nil and id.token.start <> nil and id.token.length > 0 then
+        dynbuf_append(ctx.out, "(")
+        dynbuf_appendn(ctx.out, id.token.start, id.token.length)
+        dynbuf_append(ctx.out, "_length - 1)")
+        return
+    end
+    tid := codegen_slice_temp_id(base)
+    if tid > 0 then
+        dynbuf_append(ctx.out, "(__tmc_sv")
+        codegen_emit_range_num(ctx, tid)
+        dynbuf_append(ctx.out, ".length - 1)")
+        return
+    end
+    if codegen_slice_value_ident(base) <> nil or 
+            codegen_slice_value_field(base) <> nil or
+            codegen_slice_result_index(base) <> nil then
+        dynbuf_append(ctx.out, "(")
+        codegen_common_expr(base, ctx)
+        dynbuf_append(ctx.out, ".length - 1)")
+        return
+    end
+    if base.kind == NODE_IDENT and base.resolved_sym <> nil then
+        sym := base.resolved_sym
+        n := codegen_fixed_array_count(sym^.symbol_type)
+        if n >= 0 then
+            snprintf(buf, sizeof(buf), "((integer)%d) - 1", n)
+            dynbuf_append(ctx.out, buf)
+            return
+        end
+    end
+    // Non-VLA sizeof does not evaluate the base. The pointer store does.
+    dynbuf_append(ctx.out, "(((integer)(sizeof(")
+    if rng.array_index.auto_deref then
+        dynbuf_append(ctx.out, "*(")
+    end
+    codegen_common_expr(base, ctx)
+    if rng.array_index.auto_deref then
+        dynbuf_append(ctx.out, ")")
+    end
+    dynbuf_append(ctx.out, ") / sizeof((")
+    if rng.array_index.auto_deref then
+        dynbuf_append(ctx.out, "*(")
+    end
+    codegen_common_expr(base, ctx)
+    if rng.array_index.auto_deref then
+        dynbuf_append(ctx.out, ")")
+    end
+    dynbuf_append(ctx.out, ")[0]))) - 1)")
+end codegen_emit_range_last
+
+
+(*
+ * Assign base, start, and end once, then the clamped length.
+ * An omitted end uses 0 for a missing start and the last index for hi.
+ * A slice base that is not a bare name is stored in __tmc_svN first.
  * The trailing comma sequences this before the call.
  *)
 recursive procedure codegen_emit_range_setup(rng: const ^TNode, ctx: CodegenContext)
 begin
     var id: int = 0
+    var sv: int = 0
 
     if rng == nil or rng.array_index.range_id <= 0 then
         fprintf(stderr, "codegen_emit_range_setup: index range has no id\n")
         exit(1)
     end
     id := rng.array_index.range_id
+    sv := codegen_slice_temp_id(rng.array_index.array_)
+    if sv > 0 then
+        dynbuf_append(ctx.out, "__tmc_sv")
+        codegen_emit_range_num(ctx, sv)
+        dynbuf_append(ctx.out, " = (")
+        codegen_common_expr(rng.array_index.array_, ctx)
+        dynbuf_append(ctx.out, "), ")
+    end
     dynbuf_append(ctx.out, "__tmc_b")
     codegen_emit_range_num(ctx, id)
     dynbuf_append(ctx.out, " = (")
-    if rng.array_index.base_slice then
+    if sv > 0 and rng.array_index.base_slice then
+        dynbuf_append(ctx.out, "__tmc_sv")
+        codegen_emit_range_num(ctx, sv)
+        dynbuf_append(ctx.out, ".ptr")
+    elsif rng.array_index.base_slice then
         codegen_common_expr(rng.array_index.array_, ctx)
         dynbuf_append(ctx.out, ".ptr")
     else
@@ -1443,18 +1544,30 @@ begin
     dynbuf_append(ctx.out, "), __tmc_lo")
     codegen_emit_range_num(ctx, id)
     dynbuf_append(ctx.out, " = (")
-    codegen_common_expr(rng.array_index.index, ctx)
+    if rng.array_index.index == nil then
+        dynbuf_append(ctx.out, "0")
+    else
+        codegen_common_expr(rng.array_index.index, ctx)
+    end
     dynbuf_append(ctx.out, "), __tmc_hi")
     codegen_emit_range_num(ctx, id)
     dynbuf_append(ctx.out, " = (")
-    codegen_common_expr(rng.array_index.range_end, ctx)
+    if rng.array_index.range_to_end then
+        codegen_emit_range_last(rng, ctx)
+    else
+        codegen_common_expr(rng.array_index.range_end, ctx)
+    end
     dynbuf_append(ctx.out, "), __tmc_n")
     codegen_emit_range_num(ctx, id)
     dynbuf_append(ctx.out, " = __tmodc_range_len(__tmc_lo")
     codegen_emit_range_num(ctx, id)
     dynbuf_append(ctx.out, ", __tmc_hi")
     codegen_emit_range_num(ctx, id)
-    dynbuf_append(ctx.out, "), ")
+    if rng.array_index.range_half then
+        dynbuf_append(ctx.out, ", 0), ")
+    else
+        dynbuf_append(ctx.out, ", 1), ")
+    end
 end codegen_emit_range_setup
 
 
@@ -1873,7 +1986,8 @@ begin
     if n == nil then
         return false
     end
-    if n.kind == NODE_ARRAY_INDEX and n.array_index.range_end <> nil then
+    if n.kind == NODE_ARRAY_INDEX and
+            (n.array_index.range_end <> nil or n.array_index.range_to_end) then
         return true
     end
     switch n.kind of
@@ -2035,11 +2149,11 @@ end codegen_unit_has_range
 
 export procedure codegen_emit_range_helper(ctx: CodegenContext)
 begin
-    dynbuf_append(ctx.out, "static integer __tmodc_range_len(integer lo, integer hi)\n")
+    dynbuf_append(ctx.out, "static integer __tmodc_range_len(integer lo, integer hi, integer incl)\n")
     dynbuf_append(ctx.out, "{\n")
     dynbuf_append(ctx.out, "    integer n;\n")
     dynbuf_append(ctx.out, "\n")
-    dynbuf_append(ctx.out, "    n = hi - lo + 1;\n")
+    dynbuf_append(ctx.out, "    n = hi - lo + incl;\n")
     dynbuf_append(ctx.out, "    if (n < 0) {\n")
     dynbuf_append(ctx.out, "        n = 0;\n")
     dynbuf_append(ctx.out, "    }\n")
@@ -3561,7 +3675,8 @@ begin
             codegen_common_emit_literal(n, ctx)
 
         case NODE_ARRAY_INDEX:
-            if n.array_index.index == nil and n.array_index.range_end == nil then
+            if n.array_index.index == nil and n.array_index.range_end == nil and
+                    not n.array_index.range_to_end then
                 if codegen_bare_slice_ident(n.array_index.array_) <> nil then
                     codegen_common_expr(n.array_index.array_, ctx)
                     return
@@ -3576,12 +3691,13 @@ begin
                 fprintf(stderr, "codegen_common_expr: empty brackets require a slice\n")
                 exit(1)
             end
-            if n.array_index.range_end <> nil then
+            if n.array_index.range_end <> nil or n.array_index.range_to_end then
                 if n.array_index.range_id > 0 then
                     codegen_emit_range_value(n, ctx)
                     return
                 end
-                fprintf(stderr, "codegen_common_expr: index range is not a value\n")
+                fprintf(stderr, "ERROR: line %d col %d: codegen_common_expr: index range is not a value\n",
+                    n^.token.line, n^.token.column)
                 exit(1)
             end
             if n.array_index.base_slice or

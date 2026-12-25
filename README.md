@@ -103,7 +103,8 @@ Features
 - Method-type slice call: `fp(buf)` and `box.h(buf)` insert the hidden element count from the method type
 - Character `CONST`: `const C = 'a'` emits no C object. A use emits the integer. `'\xff'` is -1
 - Bare formal copy: `n: T` may assign, `INC`, or `DEC` the local copy. The caller does not change. `const` stays the freeze. `ref` still forbids a bare-name assign
-- Index range: `a[i..j]` is an inclusive slice actual. The length is `end - start + 1`, clamped to 0. A const base matches `const char[]`
+- Index range: `a[i..j]` is an inclusive slice actual. `a[i..<j]` is half-open. The length is `__tmodc_range_len`, clamped to 0. A const base matches `const char[]`
+- Omitted range end: `a[i..]` is `a[i..countof(a) - 1]`. `a[..]` is `a[0..countof(a) - 1]`. A string literal, a complete `array[N]`, a slice, and a call that returns a slice may omit the end. A `string` variable, `^T`, and `array[*]` are errors. `a[]` stays the stored pointer. `a[..j]` and `a[i..<]` are parse errors
 - Cyclic import: a `.mt` file is the temporary export table. `-T` writes it from a skeleton. `--check-mt` compares a body with that file. Lookup uses `Unit.mh`, then `Unit.mt`
 - Slice flag: `[]` is a slice. A written `0` is a zero-length array. `countof(array[0] of char)` is 0. The `.mh` text is `[]` or `[0]`
 - Slice variable: a slice with no initializer is one struct, `__tmc_slice_<element> { ptr, length }`. A brace list stays a C array. A formal stays two parameters. A field stays a flexible member
@@ -132,6 +133,7 @@ This is an early-stage personal project and of working with AI on a project (sta
 **Public source:** [github.com/mscottreynolds/TMod-c-release](https://github.com/mscottreynolds/TMod-c-release) is the `make release` tree (compiler sources, tests, selected docs, examples). It is a snapshot per promote, not the full development history.
 
 Current focus:
+- **0.29.2.301** (24 December 2026): `a[i..<j]` is a half-open slice. `a[i..]` and `a[..]` take the last element as the inclusive end. `a[]` stays the stored pointer. Branch **`TMod-c_0.29`**. Stem **0.29.2**. Reported `make clean-all all test-all selfhost bootstrap promote` clean on all compiler chains. The session archive is `docs/grok_report-20261224-1635.md`.
 - **0.29.2.300** (23 December 2026): a slice copied into a longer-lived variable is rejected. `keep(buf)` is rejected when `keep` stores a slice formal outside its body. `keep(file_word)` stays legal. Branch **`TMod-c_0.29`**. Stem **0.29.2**. Reported `make clean-all all test-all selfhost bootstrap promote` clean on all compiler chains. The session archive is `docs/grok_report-20261223-1431.md`.
 - **0.29.2.299** (23 December 2026): a returned slice must not point at an automatic array of this function. `s := buf[i..j]` inside the function is kept. A call is rejected when the receiver or any argument points into this frame. Branch **`TMod-c_0.29`**. Stem **0.29.2**. Reported `make clean-all all test-all selfhost bootstrap promote` clean on all compiler chains. The session archive is `docs/grok_report-20261223-1431.md`.
 - **0.29.2.298** (21 December 2026): `s[i..j]` on a slice value copies that view. The length is not checked against `countof(s)`. A call used as the base runs once. `const` on the slice does not freeze the elements. Branch **`TMod-c_0.29`**. Stem **0.29.2**. Reported `make clean-all all test-all selfhost bootstrap promote` clean on all compiler chains, and also with `CC=/opt/zig/zig cc`. The session archive is `docs/grok_report-20261223-1431.md`.

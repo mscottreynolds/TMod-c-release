@@ -1387,7 +1387,8 @@ begin
 		rng := rng^.paren.expr
 	end
 	if rng == nil or rng^.kind <> NODE_ARRAY_INDEX or
-			rng^.array_index.range_end == nil then
+			(rng^.array_index.range_end == nil and
+				not rng^.array_index.range_to_end) then
 		return false
 	end
 	if dest == nil or dest^.element_type == nil then
@@ -1459,7 +1460,8 @@ begin
 		end
 		return
 	end
-	if d^.kind <> NODE_ARRAY_INDEX or d^.array_index.range_end <> nil then
+	if d^.kind <> NODE_ARRAY_INDEX or d^.array_index.range_end <> nil or
+			d^.array_index.range_to_end then
 		return
 	end
 	if d^.array_index.index == nil then
@@ -1617,7 +1619,8 @@ begin
 		end
 		return semantic_symbol_is_local(ctx, sym)
 	end
-	if e^.kind == NODE_ARRAY_INDEX and e^.array_index.range_end <> nil then
+	if e^.kind == NODE_ARRAY_INDEX and (e^.array_index.range_end <> nil or
+			e^.array_index.range_to_end) then
 		return semantic_slice_points_local(ctx, e^.array_index.array_)
 	end
 	if e^.kind == NODE_CALL then
@@ -1739,7 +1742,8 @@ begin
 		end
 		return semantic_symbol_scope(ctx, sym)
 	end
-	if e^.kind == NODE_ARRAY_INDEX and e^.array_index.range_end <> nil then
+	if e^.kind == NODE_ARRAY_INDEX and (e^.array_index.range_end <> nil or
+			e^.array_index.range_to_end) then
 		return semantic_slice_source_scope(ctx, e^.array_index.array_)
 	end
 	if e^.kind == NODE_CALL then
@@ -1792,7 +1796,8 @@ begin
 		end
 		return false
 	end
-	if e^.kind == NODE_ARRAY_INDEX and e^.array_index.range_end <> nil then
+	if e^.kind == NODE_ARRAY_INDEX and (e^.array_index.range_end <> nil or
+			e^.array_index.range_to_end) then
 		return semantic_slice_points_formal(ctx, e^.array_index.array_)
 	end
 	return false
@@ -2218,6 +2223,67 @@ end semantic_note_slice_temp
 
 
 (*
+ * a[i..] and a[..] need a stored length. A string literal has one.
+ * A string variable, ^T, and array[*] do not.
+ *)
+function semantic_open_range_base(ctx: pTSemanticContext, base: pNode): bool
+begin
+	var ty: pTType = nil
+
+	while base <> nil and base^.kind == NODE_PAREN do
+		base := base^.paren.expr
+	end
+	if base == nil then
+		return false
+	end
+	if base^.kind == NODE_LITERAL and base^.token.kind == TOK_STRING then
+		return true
+	end
+	if semantic_bare_slice_param(base) <> nil then
+		return true
+	end
+	if semantic_expr_is_slice_struct(base) then
+		return true
+	end
+	if semantic_call_base_is_slice(ctx, base) then
+		return true
+	end
+	ty := semantic_type_of_expr(ctx, base)
+	if semantic_type_name_is(ty, "string", 6) then
+		return false
+	end
+	if semantic_fixed_array_count(ty) >= 0 then
+		return true
+	end
+	return false
+end semantic_open_range_base
+
+
+(*
+ * Store a call, a field, or an index once before .ptr and .length.
+ * A bare name stays s.ptr and s.legth. Do not call semantic_note_slice_temp
+ * on a call: that burns a range_seq id and does not record it.
+ *)
+procedure semantic_note_open_base(ctx: pTSemanticContext, base: pNode)
+begin
+	while base <> nil and base^.kind == NODE_PAREN do
+		base := base^.paren.expr
+	end
+	if base == nil then
+		return
+	end
+	if base^.kind == NODE_CALL and semantic_call_base_is_slice(ctx, base) then
+		inc(ctx^.range_seq)
+		base^.call.slice_temp := ctx^.range_seq
+		return
+	end
+	if semantic_expr_is_slice_struct(base) then
+		semantic_note_slice_temp(ctx, base, semantic_range_element(ctx, base))
+	end
+end semantic_note_open_base
+
+
+(*
  * a[i..j] passed to an open-array formal. Stamp -3. The length is not a 
  * folded int: 0 must still be passed, and a variable length is an expression.
  *)
@@ -2298,7 +2364,8 @@ begin
 		counted := counted^.unary.operand
 	end
 	if counted <> nil and counted^.kind == NODE_ARRAY_INDEX and
-			counted^.array_index.range_end <> nil then
+			(counted^.array_index.range_end <> nil or
+				counted^.array_index.range_to_end) then
 		semantic_bind_range_actual(ctx, formal, counted, slot)
 		return
 	end
@@ -2422,7 +2489,8 @@ begin
 			return nil
 
 		case NODE_ARRAY_INDEX:
-			if n^.array_index.index == nil and n^.array_index.range_end == nil then
+			if n^.array_index.index == nil and n^.array_index.range_end == nil and
+					not n^.array_index.range_to_end then
 				var view: pTType = nil
 
 				ety := semantic_type_of_designator(ctx, n^.array_index.array_)
@@ -6546,20 +6614,24 @@ begin
 				var ity: pTType = nil
 
 				n^.array_index.base_slice := true
-				if n^.array_index.index <> nil and n^.array_index.range_end == nil then
+				if n^.array_index.index <> nil and n^.array_index.range_end == nil and
+						not n^.array_index.range_to_end then
 					ity := semantic_type_of_designator(ctx, n)
 					if semantic_slice_value_type(ity) <> nil then
 						n^.array_index.slice_result := true
 					end
 				end
 			end
-			if n^.array_index.index == nil and n^.array_index.range_end == nil then
+			if n^.array_index.index == nil and n^.array_index.range_end == nil and
+					not n^.array_index.range_to_end then
 				if not semantic_slice_ptr_base(n^.array_index.array_) then
 					semantic_error_at(n,
 						"semantic_resolve_expr: empty brackets require a slice")
 				end
 			else
-				semantic_resolve_expr(ctx, n^.array_index.index)
+				if n^.array_index.index <> nil then
+					semantic_resolve_expr(ctx, n^.array_index.index)
+				end
 				if n^.array_index.range_end <> nil then
 					semantic_resolve_expr(ctx, n^.array_index.range_end)
 				end
@@ -6572,9 +6644,22 @@ begin
 						n^.array_index.auto_deref := true
 					end
 				end
-				if n^.array_index.range_end <> nil then
-					semantic_range_bound(ctx, n^.array_index.index)
-					semantic_range_bound(ctx, n^.array_index.range_end)
+				// if n^.array_index.range_end <> nil then
+				// 	semantic_range_bound(ctx, n^.array_index.index)
+				if n^.array_index.range_end <> nil or n^.array_index.range_to_end then
+					if n^.array_index.index <> nil then
+						semantic_range_bound(ctx, n^.array_index.index)
+					end
+					if n^.array_index.range_end <> nil then
+						semantic_range_bound(ctx, n^.array_index.range_end)
+					end
+					if n^.array_index.range_to_end then
+						if not semantic_open_range_base(ctx, n^.array_index.array_) then
+							semantic_error_at(n,
+								"semantic_resolve_expr: omitted range end requires a length")
+						end
+						semantic_note_open_base(ctx, n^.array_index.array_)
+					end
 					semantic_note_range(ctx, n)
 				end
 			end
