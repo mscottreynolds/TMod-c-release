@@ -45,7 +45,7 @@ end
 
 function slice::new(value: ^char): slice
 begin
-	var s: slice = { value, strlen(value) }
+	var s: slice = { value, strlen(value) as integer }
 	return s
 end
 

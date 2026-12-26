@@ -19,12 +19,12 @@ typedef unsigned int cardinal;
 typedef float real;
 
 /* === DEFINE EXPORT === */
-#define VERSION "0.29.2.302"
+#define VERSION "0.29.2.305"
 
 /* === DEFINE EXPORT === */
 #define VERSION_BASE "0.29.2"
 
 /* === DEFINE EXPORT === */
-#define BUILD_NUMBER 302
+#define BUILD_NUMBER 305
 
 #endif /* MODC_HEADER_version_H */

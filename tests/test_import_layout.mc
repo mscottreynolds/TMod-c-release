@@ -11,6 +11,6 @@ var
 	y: integer
 
 begin
-	printf("x = %ld, y = %ld\n", x, y)
+	printf("x = %d, y = %d\n", x, y)
 	fprintf(stderr, "Just checking :)\n")
 end

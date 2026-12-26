@@ -14,6 +14,9 @@ begin
 	t := time(nil)
 	printf("Unix timestamp: %ld\n", t)
 
+// build/test/test_if.c:19:11: warning: conversion from ‘time_t’ {aka ‘long int’} to ‘unsigned int’ may change value [-Wconversion]
+//    19 |     srand(t);
+//       |           ^
 	srand(t)
 	x := rand()
 

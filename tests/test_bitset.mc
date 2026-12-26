@@ -10,5 +10,6 @@ end
 
 begin
 	printf("Red=%d Green=%d Blue=%d\n", Red, Green, Blue)
-	printf("Bitset: %d %d %d\n", (1ULL << Red), (1ULL << Green), (1ULL << Blue))
+
+	printf("Bitset: %llu %llu %llu\n", (1ULL << Red), (1ULL << Green), (1ULL << Blue))
 end

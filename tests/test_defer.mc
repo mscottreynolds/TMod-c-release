@@ -118,6 +118,10 @@ begin
     while n < 20 do; defer n += 1; printf("[%d]", n); end
 end test_while
 
+// build/test/test_defer.c: In function ‘test_loop’:
+// build/test/test_defer.c:268:1: warning: assuming signed overflow does not occur when changing X +- C1 cmp C2 to X cmp C2 -+ C1 [-Wstrict-overflow]
+//   268 | }
+//       | ^
 
 procedure test_loop()
 begin

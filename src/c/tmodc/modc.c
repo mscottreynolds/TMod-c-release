@@ -55,6 +55,7 @@ typedef struct TCommandLine {
     bool write_mt;
     bool check_mt;
     bool require_mt;
+    bool warn_unused_param;
     pchar mc_input_file;
     pchar c_output_path;
     pchar h_output_path;
@@ -97,13 +98,13 @@ static bool ends_with(string s, string suffix)
     {
                 return false;
     }
-    size_t slen_l107_c13 = strlen(s);
-    size_t xlen_l108_c13 = strlen(suffix);
-    if (slen_l107_c13 < xlen_l108_c13)
+    size_t slen_l108_c13 = strlen(s);
+    size_t xlen_l109_c13 = strlen(suffix);
+    if (slen_l108_c13 < xlen_l109_c13)
     {
                 return false;
     }
-        return memcmp(s + (slen_l107_c13 - xlen_l108_c13), suffix, xlen_l108_c13) == 0;
+        return memcmp(s + (slen_l108_c13 - xlen_l109_c13), suffix, xlen_l109_c13) == 0;
 }
 
 static pchar path_file_stem(string path, size_t* out_len)
@@ -194,11 +195,11 @@ static pchar path_replace_ext(string path, string new_ext)
     tmodc__dynbuf__dynbuf_appendn(&buf, path, stem_len);
     tmodc__dynbuf__dynbuf_append(&buf, new_ext);
     /* return value captured before defers */
-    pchar __ret_l193 = tmodc__utils__utils_strndup((buf).data, (buf).used);
+    pchar __ret_l194 = tmodc__utils__utils_strndup((buf).data, (buf).used);
     /* DEFER cleanup (unwinding to function) */
     /* DEFER end */
     tmodc__dynbuf__dynbuf_free(&buf);
-    return __ret_l193;
+    return __ret_l194;
 }
 
 static bool is_mc_source_path(string s)
@@ -318,11 +319,11 @@ static pchar build_output_file_path(string dir, string base, size_t base_len, st
     tmodc__dynbuf__dynbuf_appendn(&buf, base, base_len);
     tmodc__dynbuf__dynbuf_append(&buf, ext);
     /* return value captured before defers */
-    pchar __ret_l318 = tmodc__utils__utils_strndup((buf).data, (buf).used);
+    pchar __ret_l319 = tmodc__utils__utils_strndup((buf).data, (buf).used);
     /* DEFER cleanup (unwinding to function) */
     /* DEFER end */
     tmodc__dynbuf__dynbuf_free(&buf);
-    return __ret_l318;
+    return __ret_l319;
 }
 
 static pchar resolve_output_path(string input_file, string unit_name, size_t unit_name_len, string output_dir_opt, string output_base_opt, string ext)
@@ -357,10 +358,10 @@ static pchar resolve_output_path(string input_file, string unit_name, size_t uni
         }
         dir = dir_owned;
     }
-    pchar result_l352_c15 = build_output_file_path(dir, base, base_len, ext);
+    pchar result_l353_c15 = build_output_file_path(dir, base, base_len, ext);
     free(stem_owned);
     free(dir_owned);
-        return result_l352_c15;
+        return result_l353_c15;
 }
 
 static TCommandLine parse_command_line(char** args, integer args_length)
@@ -382,6 +383,7 @@ static TCommandLine parse_command_line(char** args, integer args_length)
     (results).write_mt = false;
     (results).check_mt = false;
     (results).require_mt = false;
+    (results).warn_unused_param = false;
     (results).mc_input_file = nil;
     (results).c_output_path = nil;
     (results).h_output_path = nil;
@@ -419,6 +421,7 @@ static TCommandLine parse_command_line(char** args, integer args_length)
                     fprintf(stderr, "  --debug          Turn on debug statements (default off)\n");
                     fprintf(stderr, "  --assert-off     Turn off assert statements (default on)\n");
                     fprintf(stderr, "  --dbc-off        Turn off DbC statements (default on)\n");
+                    fprintf(stderr, "  --unused-parameter  Warn when a formal is never read\n");
                     fprintf(stderr, "  -v, --version    Display version and exit\n");
                     fprintf(stderr, "  -h, --help       Show this help\n");
                     fprintf(stderr, "\n");
@@ -440,6 +443,10 @@ static TCommandLine parse_command_line(char** args, integer args_length)
                 else if (strcmp(arg, "--dbc-off") == 0)
                 {
                     (results).dbc_off = true;
+                }
+                else if (strcmp(arg, "--unused-parameter") == 0 || strcmp(arg, "-Wunused-parameter") == 0)
+                {
+                    (results).warn_unused_param = true;
                 }
                 else if (strcmp(arg, "-q") == 0 || strcmp(arg, "--quiet") == 0)
                 {
@@ -534,8 +541,8 @@ static TCommandLine parse_command_line(char** args, integer args_length)
 
 static size_t get_file_size(pFILE fp)
 {
-    long file_pos_l525_c17 = ftell(fp);
-    if (file_pos_l525_c17 < 0)
+    long file_pos_l531_c17 = ftell(fp);
+    if (file_pos_l531_c17 < 0)
     {
                 return 0;
     }
@@ -543,46 +550,46 @@ static size_t get_file_size(pFILE fp)
     {
                 return 0;
     }
-    long file_end_l533_c17 = ftell(fp);
-    fseek(fp, file_pos_l525_c17, SEEK_SET);
-    if (file_end_l533_c17 < 0)
+    long file_end_l539_c17 = ftell(fp);
+    fseek(fp, file_pos_l531_c17, SEEK_SET);
+    if (file_end_l539_c17 < 0)
     {
                 return 0;
     }
-        return (size_t)file_end_l533_c17;
+        return (size_t)file_end_l539_c17;
 }
 
 static pchar allocate_source_file(pchar input_file)
 {
     pchar source = nil;
-    pFILE fp_l554_c11 = fopen(input_file, "r");
-    if (fp_l554_c11 == nil)
+    pFILE fp_l560_c11 = fopen(input_file, "r");
+    if (fp_l560_c11 == nil)
     {
         perror("ERROR: modc.allocate_source_file: Cannot open input file");
     }
     else
     {
         /* DEFER begin */
-        size_t fsize_l559_c18 = get_file_size(fp_l554_c11);
-        if (fsize_l559_c18 == 0 && ftell(fp_l554_c11) != 0)
+        size_t fsize_l565_c18 = get_file_size(fp_l560_c11);
+        if (fsize_l565_c18 == 0 && ftell(fp_l560_c11) != 0)
         {
             perror("ERROR: modc.allocate_source_file: Cannot determine file size");
         }
         else
         {
-            source = malloc(fsize_l559_c18 + 1);
+            source = malloc(fsize_l565_c18 + 1);
             if (source == nil)
             {
                 perror("ERROR: modc.allocate_source_file: Memory allocation failed");
             }
             else
             {
-                fread(source, 1, fsize_l559_c18, fp_l554_c11);
-                source[fsize_l559_c18] = '\0';
+                fread(source, 1, fsize_l565_c18, fp_l560_c11);
+                source[fsize_l565_c18] = '\0';
             }
         }
         /* DEFER end */
-        fclose(fp_l554_c11);
+        fclose(fp_l560_c11);
     }
         return source;
 }
@@ -597,16 +604,16 @@ static int write_buffer_file(tmodc__dynbuf__DynBuf* buf, pchar file_name, bool q
     }
     else if (((*buf)).used > 0)
     {
-        pFILE out_file_l590_c21 = fopen(file_name, "w");
-        if (out_file_l590_c21 == nil)
+        pFILE out_file_l596_c21 = fopen(file_name, "w");
+        if (out_file_l596_c21 == nil)
         {
             perror("ERROR: modc.write_buffer_file: Cannot open out_file");
             return_code += 1;
         }
         else
         {
-            fputs(((*buf)).data, out_file_l590_c21);
-            fclose(out_file_l590_c21);
+            fputs(((*buf)).data, out_file_l596_c21);
+            fclose(out_file_l596_c21);
             if (!quiet)
             {
                 printf("Code generation complete: %s\n", file_name);
@@ -723,19 +730,19 @@ static bool mt_template_present(pchar input_file, string unit_name, size_t unit_
     if (fp == nil)
     {
         /* return value captured before defers */
-        bool __ret_l725 = false;
+        bool __ret_l731 = false;
         /* DEFER cleanup (unwinding to function) */
     /* DEFER end */
     free(mt_path);
-        return __ret_l725;
+        return __ret_l731;
     }
     fclose(fp);
     /* return value captured before defers */
-    bool __ret_l728 = true;
+    bool __ret_l734 = true;
     /* DEFER cleanup (unwinding to function) */
     /* DEFER end */
     free(mt_path);
-    return __ret_l728;
+    return __ret_l734;
 }
 
 static int check_mt_file(tmodc__codegen__codegen__InitialContext* context, pchar input_file, string unit_name, size_t unit_len, bool quiet)
@@ -755,11 +762,11 @@ static int check_mt_file(tmodc__codegen__codegen__InitialContext* context, pchar
     {
         fprintf(stderr, "ERROR: --check-mt: cannot read template %s\n", mt_path);
         /* return value captured before defers */
-        int __ret_l754 = 1;
+        int __ret_l760 = 1;
         /* DEFER cleanup (unwinding to function) */
     /* DEFER end */
     free(mt_path);
-        return __ret_l754;
+        return __ret_l760;
     }
     /* DEFER begin */
     tmodc__dynbuf__dynbuf_init(&mh_buf);
@@ -769,7 +776,7 @@ static int check_mt_file(tmodc__codegen__codegen__InitialContext* context, pchar
     {
         fprintf(stderr, "ERROR: --check-mt: exports differ from %s\n", mt_path);
         /* return value captured before defers */
-        int __ret_l764 = 1;
+        int __ret_l770 = 1;
         /* DEFER cleanup (unwinding to function) */
     /* DEFER end */
     tmodc__dynbuf__dynbuf_free(&mh_buf);
@@ -777,14 +784,14 @@ static int check_mt_file(tmodc__codegen__codegen__InitialContext* context, pchar
     free(mt_text);
     /* DEFER end */
     free(mt_path);
-        return __ret_l764;
+        return __ret_l770;
     }
     if (!quiet)
     {
         printf("check-mt: %s\n", mt_path);
     }
     /* return value captured before defers */
-    int __ret_l769 = 0;
+    int __ret_l775 = 0;
     /* DEFER cleanup (unwinding to function) */
     /* DEFER end */
     tmodc__dynbuf__dynbuf_free(&mh_buf);
@@ -792,7 +799,7 @@ static int check_mt_file(tmodc__codegen__codegen__InitialContext* context, pchar
     free(mt_text);
     /* DEFER end */
     free(mt_path);
-    return __ret_l769;
+    return __ret_l775;
 }
 
 static bool mt_literal_integer(tmodc__node__pNode n, integer* out_val)
@@ -814,16 +821,16 @@ static void mt_stamp_local_consts(tmodc__arena__Arena* arena, tmodc__node__pNode
                 return;
     }
     {
-        const size_t __for_end_l795_c8 = ((((*root)).program_decl).count);
-        for (i = 1; i <= __for_end_l795_c8; i++)
+        const size_t __for_end_l801_c8 = ((((*root)).program_decl).count);
+        for (i = 1; i <= __for_end_l801_c8; i++)
         {
             {
                 tmodc__node__pNode d = (((*root)).program_decl).decls[i - 1];
                 if (d != nil && ((*d)).kind == 7)
                 {
                     {
-                        const size_t __for_end_l799_c16 = ((((*d)).const_decl).count);
-                        for (j = 1; j <= __for_end_l799_c16; j++)
+                        const size_t __for_end_l805_c16 = ((((*d)).const_decl).count);
+                        for (j = 1; j <= __for_end_l805_c16; j++)
                         {
                             {
                                 tmodc__node__pNode item = (((*d)).const_decl).items[j - 1];
@@ -856,11 +863,11 @@ static int generate_from_ast(tmodc__codegen__codegen__InitialContext context, pc
     (context).out = nil;
     return_code += write_buffer_file(&out_buffer, file_name, quiet);
     /* return value captured before defers */
-    int __ret_l841 = return_code;
+    int __ret_l847 = return_code;
     /* DEFER cleanup (unwinding to function) */
     /* DEFER end */
     tmodc__dynbuf__dynbuf_free(&out_buffer);
-    return __ret_l841;
+    return __ret_l847;
 }
 
 static void print_unit_summary(pchar source, size_t tokens, size_t nodes, size_t symbols, size_t warnings)
@@ -971,7 +978,7 @@ static int process_one_unit(TCommandLine options, pchar input_file)
                 size_t unit_len = 0;
                 bool check_failed = false;
                 pchar header_base = nil;
-                tmodc__semantic__semantic__semantic_analyze(&arena, ast, input_file);
+                tmodc__semantic__semantic__semantic_analyze(&arena, ast, input_file, (options).warn_unused_param);
                 unit_name = ((*(ast)).program_decl).name;
                 unit_len = ((*(ast)).program_decl).name_len;
                 (context).ast = ast;
@@ -1080,8 +1087,8 @@ static int process_one_unit(TCommandLine options, pchar input_file)
             }
             else if ((options).show_ast)
             {
-                tmodc__semantic__semantic__semantic_analyze(&arena, ast, input_file);
                 tmodc__node__node_print(ast, 0);
+                tmodc__semantic__semantic__semantic_analyze(&arena, ast, input_file, (options).warn_unused_param);
                 print_unit_summary(source, (p).token_count + 1, (arena).nodes, (arena).symbols, (arena).warnings);
             }
             else

@@ -18,7 +18,7 @@ import MhModule, MhExport, MhFormal, MhField, MhTypeSpec, mh_path_is_mh,
 	mh_strip_string_literal, mh_resolve_import_path, mh_reader_load, mh_module_find, 
 	mh_module_free, mh_export_to_symkind, 
 	from tmodc.mh.mh_reader
-import MH_KIND_ENUM
+import MH_KIND_ENUM, MH_KIND_DEFINE,
 	from tmodc.mh.mh_exportkind
 import TOK_NUMBER, TOK_ADD, TOK_SUB, TOK_MUL, TOK_DIV, TOK_COLON_EQ,
 	TOK_MOD, TOK_KEYWORD_MOD, TOK_REAL, TOK_CHAR, TOK_STRING,
@@ -98,6 +98,11 @@ export type TSemanticContext = struct
 	range_count: 		size_t
 	range_cap: 			size_t
 	range_seq: 			int 		// next range_id; 0 means not accepted
+	local_syms: 		^pTSymbol 	// locals defined in the body being analyzed
+	local_count: 		size_t
+	local_cap: 			size_t
+	count_local_read:	bool 		// false when resolving a bare := target
+	warn_unused_param:	bool 		// --unused-parameter
 end
 
 export type pTSemanticContext = ^TSemanticContext
@@ -3900,6 +3905,121 @@ begin
 end semantic_forbid_at_immutable
 
 
+(*
+ * Remember a VAR, LET, or CONST defined while a body is open.
+ * File-scope names stay off this list.
+ *)
+procedure semantic_track_local(ctx: pTSemanticContext, sym: pTSymbol)
+begin
+	if ctx == nil or sym == nil or ctx^.enclosing_func == nil then
+		return
+	end
+	if sym^.kind <> SYM_KIND_VAR and sym^.kind <> SYM_KIND_LET and
+			sym^.kind <> SYM_KIND_CONST then
+		return
+	end
+	arena_append_ptr(ctx^.arena,
+		(@ctx^.local_syms) as ppvoid,
+		@ctx^.local_count,
+		@ctx^.local_cap,
+		sym)
+end semantic_track_local
+
+
+(*
+ * A read of a local or a parameter. A bare := target does not count.
+ *)
+procedure semantic_note_local_read(ctx: pTSemanticContext, sym: pTSymbol)
+begin
+	if ctx == nil or sym == nil or not ctx^.count_local_read then
+		return
+	end
+	// if sym^.kind == SYM_KIND_VAR or sym^.kind == SYM_KIND_LET or
+	// 		sym^.kind == SYM_KIND_CONST then
+	if sym^.kind == SYM_KIND_VAR or sym^.kind == SYM_KIND_LET or
+			sym^.kind == SYM_KIND_CONST or sym^.kind == SYM_KIND_PARAM then
+		sym^.was_read := true
+	end
+end semantic_note_local_read
+
+
+(*
+ * Warn for each local in this body that was never read.
+ * The list is cleared for the next body.
+ *)
+procedure semantic_warn_unread_locals(ctx: pTSemanticContext)
+begin
+	var i: size_t = 0
+	var sym: pTSymbol = nil
+	var at: pNode = nil
+
+	if ctx == nil then
+		return
+	end
+	for i := 1 to ctx^.local_count do
+		sym := ctx^.local_syms[i - 1]
+		if sym == nil or sym^.was_read then
+			continue
+		end
+		at := sym^.decl
+		if ctx^.arena <> nil then
+			inc(ctx^.arena^.warnings)
+		end
+		if at <> nil then
+			fprintf(stderr,
+				"WARNING: line %d col %d: semantic_warn_unread_locals: %.*s is never read\n",
+				at^.token.line, at^.token.column,
+				sym^.name_len as int, sym^.name)
+		else
+			fprintf(stderr,
+				"WARNING: semantic_warn_unread_locals: %.*s is never read\n",
+				sym^.name_len as int, sym^.name)
+		end
+	end
+	ctx.local_count := 0
+end semantic_warn_unread_locals
+
+
+(*
+ * Warn for each formal in this body that was never read.
+ * The flag is off unless --unused-parameter was passed.
+ * A prototype has no body, so it is not checked.
+ *)
+procedure semantic_warn_unread_params(ctx: pTSemanticContext, params: ^pNode, count: size_t)
+begin
+	var i: size_t = 0
+	var param: pNode = nil
+	var sym: pTSymbol = nil
+
+	if ctx == nil or not ctx^.warn_unused_param or params == nil then
+		return
+	end
+	for i := 1 to count do
+		param := params[i - 1]
+		if param == nil or param^.kind <> NODE_PARAM then
+			continue
+		end
+		if param^.param.name == nil or param^.param.name_len == 0 then
+			continue
+		end
+		sym := symtab_lookup_current(ctx^.scope, param^.param.name, param^.param.name_len)
+		if sym == nil or sym^.kind <> SYM_KIND_PARAM or sym^.was_read then
+			continue
+		end
+		if sym^.decl <> param then
+			continue
+		end
+		if ctx^.arena <> nil then
+			inc(ctx^.arena^.warnings)
+		end
+		fprintf(stderr, 
+			"WARNING: line %d col %d: semantic_warn_unread_params: %.*s is never read\n",
+			param^.token.line, param^.token.column,
+			sym^.name_len as int, sym^.name)
+	end
+end semantic_warn_unread_params
+
+
 (** 
 * Define one symbol in the current scope.
 *)
@@ -3927,9 +4047,9 @@ begin
 	if kind == SYM_KIND_LET then
 		symtab_define_let(ctx^.arena, ctx^.scope, sym)
 	else
-		symtab_define(ctx^.arena, ctx^.scope,sym)
+		symtab_define(ctx^.arena, ctx^.scope, sym)
 	end
-	// symtab_define(ctx^.arena, ctx^.scope, sym)
+	semantic_track_local(ctx, sym)
 end
 
 
@@ -3958,6 +4078,7 @@ begin
 
 	if existing == nil then
 		symtab_define(ctx^.arena, ctx^.scope, sym)
+		semantic_track_local(ctx, sym)
 	elsif existing^.kind == SYM_KIND_IMPORT then
 		symtab_refine_symbol(ctx^.arena, ctx^.scope, existing, sym)
 	else
@@ -4143,6 +4264,10 @@ begin
 	end
 	// "fixtures/i32alias.mh" is a file paht. tmodc.arena is a qualident.
 	if qual[0] == '"' then
+		return
+	end
+	// DEFINE keeps the macro text. The paired .h carries #define
+	if exp^.kind == MH_KIND_DEFINE then
 		return
 	end
 	kind := mh_export_to_symkind(exp^.kind)
@@ -5642,6 +5767,7 @@ begin
 		semantic_error_at(n, "semantic_resolve_ident: undefined identifier")
 	end
 	n^.resolved_sym := sym
+	semantic_note_local_read(ctx, sym)
 end semantic_resolve_ident
 
 
@@ -5670,6 +5796,7 @@ begin
 	sym := symtab_lookup(ctx^.scope, name, name_len)
 	if sym <> nil then
 		n^.resolved_sym := sym
+		semantic_note_local_read(ctx, sym)
 	end
 end semantic_bind_ident_if_known
 
@@ -6272,6 +6399,8 @@ begin
 			end
 		end
 		n^.resolved_sym := sym
+		// fp(99) looks the name up here. It never reaches resolve_ident.
+		semantic_note_local_read(ctx, sym)
 
 	end
 
@@ -7248,7 +7377,17 @@ begin
 
 		case NODE_ASSIGN:
 			semantic_forbid_for_control_write(ctx, n^.binary.left)
-			semantic_resolve_expr(ctx, n^.binary.left)
+			begin
+				var lhs: pNode = semantic_unwrap_paren(n^.binary.left)
+
+				// A bare := writes. += and the rest read the old value.
+				if lhs <> nil and lhs^.kind == NODE_IDENT and
+						n^.binary.op == TOK_COLON_EQ then
+					ctx^.count_local_read := false
+				end
+				semantic_resolve_expr(ctx, n^.binary.left)
+				ctx^.count_local_read := true
+			end
 			semantic_forbid_param_mode_write(n^.binary.left)
 			semantic_forbid_let_write(n^.binary.left)
 			semantic_forbid_slice_const_write(ctx,n^.binary.left)
@@ -7300,10 +7439,17 @@ begin
 				semantic_define(ctx, SYM_KIND_VAR,
 					n^.for_stmt.var_name, n^.for_stmt.var_len,
 					n^.for_stmt.index_type, n, false)
+				sym := symtab_lookup_current(ctx^.scope,
+					n^.for_stmt.var_name, n^.for_stmt.var_len)
+				if sym <> nil then
+					// The loop itself reads the index
+					sym^.was_read := true
+				end
 			else
 				sym := symtab_lookup(ctx^.scope, n^.for_stmt.var_name, n^.for_stmt.var_len)
 				if sym <> nil then
 					n^.for_stmt.index_type := sym^.symbol_type
+					sym^.was_read := true
 				end
 			end
 			for i := 1 to n^.for_stmt.invariant_count do
@@ -7554,6 +7700,8 @@ begin
 	end
 
 	semantic_analyze_block_body(ctx, decl^.proc_decl.body)
+	semantic_warn_unread_locals(ctx)
+	semantic_warn_unread_params(ctx, params, param_count)
 	ctx^.enclosing_func := nil
 	ctx^.scope := saved
 end
@@ -8340,6 +8488,9 @@ begin
 		end
 
 		semantic_analyze_block_body(ctx, root^.program_decl.block)
+		semantic_warn_unread_locals(ctx)
+		semantic_warn_unread_params(ctx, root^.program_decl.params,
+			root^.program_decl.param_count)
 		ctx^.enclosing_func := nil
 		ctx^.scope := saved
 	end
@@ -8496,7 +8647,8 @@ end
  * Entry point: analyze AST after parsing, before codegen.
  * Exits on error; returns normally on success.
  *)
-export procedure semantic_analyze(arena: ^Arena, root: pNode, source_path: const ^char)
+export procedure semantic_analyze(arena: ^Arena, root: pNode, source_path: const ^char, 
+		warn_unused_param: bool)
 begin
 	var ctx: TSemanticContext
 
@@ -8521,6 +8673,11 @@ begin
 	ctx.range_count 	:= 0
 	ctx.range_cap 		:= 0
 	ctx.range_seq 		:= 0
+	ctx.local_syms 		:= nil
+	ctx.local_count 	:= 0
+	ctx.local_cap		:= 0
+	ctx.count_local_read 	:= true
+	ctx.warn_unused_param := warn_unused_param
 
 	semantic_analyze_program(@ctx, root)
 	semantic_reject_bare_ranges(@ctx)

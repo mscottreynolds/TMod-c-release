@@ -7,6 +7,12 @@ import printf from "stdio.h"
 begin
 	var f: float = 3.14f
 	var d: double = 2.71828
+
+
+// build/test/test_float.c:14:16: warning: conversion from ‘double’ to ‘real’ {aka ‘float’} may change value [-Wfloat-conversion]
+//    14 |     real sum = (real)f + d;
+//       |                ^
+
 	var sum: real = f as real + d
 
 	printf("float  = %f\n", f)

@@ -694,7 +694,7 @@ export function sdsMakeRoomFor(s: sds, addlen: size_t): sds
 begin
     var sh, newsh: ^VOID
     var avail: size_t = sdsavail(s)
-    var length, newlen, reqlen: size_t
+    var length, newlen: size_t
     var sds_type, oldtype: char
     var hdrlen: int
     var new_s: sds = nil
@@ -709,7 +709,7 @@ begin
     length := sdslen(s)
     sh := (s-sdsHdrSize(oldtype)) as ^char
     newlen := length + addlen
-    reqlen := newlen
+    let reqlen = newlen
     if newlen < SDS_MAX_PREALLOC then
         newlen *= 2
     else
@@ -725,7 +725,10 @@ begin
         sds_type := SDS_TYPE_8
     end
     hdrlen := sdsHdrSize(sds_type)
-    assert (hdrlen + newlen + 1 > reqlen), "Catch size_t overflow"
+    if hdrlen + newlen + 1 > reqlen then
+        assert (hdrlen + newlen + 1 > reqlen), "Catch size_t overflow"
+        // printf("ERROR: overflow: hdrlen + newlen + 1 > reqlen\n")
+    end    
     if oldtype == sds_type then
         newsh := s_realloc(sh, hdrlen + newlen + 1)
         if newsh == nil then

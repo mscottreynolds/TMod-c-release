@@ -13,7 +13,7 @@ module tmodc.codegen.codegen_common()
  *)
 
 
-import from "tmodc.h"
+// import from "tmodc.h"
 import size_t, snprintf, fprintf, exit, strncmp, memcmp, memcpy, 
     from System
 import stderr,
@@ -2184,6 +2184,7 @@ export recursive procedure emit_type_specifier(out: pDynBuf, t: const ^TType,
             is_param: bool, is_var: bool, is_ref: bool, is_const: bool)
 begin
     var ty: const ^TType = t
+    var decay: bool = false
 
     if ty == nil then
         dynbuf_append(out, "int ")
@@ -2201,8 +2202,18 @@ begin
         end
     end
 
+    // Decayed array parameter, not VAR or REF. The element call writes
+    // one pointee const. A prefix here is a second const.
+    if is_param and not (is_var or is_ref) and ty.is_array and
+            ty.element_type <> nil and not ty.is_pointer then
+        if not (ty.is_slice and codegen_slice_elem_one(ty.element_type) and
+                ty.element_type.is_array) then
+            decay := true
+        end
+    end
+
     // Parameter qualifiers take precedence
-    if (is_const or ty.is_const) then
+    if (is_const or ty.is_const) and not decay then
         if not (is_param and (is_var or is_ref)) then
             dynbuf_append(out, "const ")
         end
@@ -2240,8 +2251,14 @@ begin
             return
         end
         if is_param then
-            // Parameters: array decay to pointer (C standard)
-            emit_type_specifier(out, ty.element_type, nil, 0, true, false, false, is_const)
+            var pointee_const: bool = is_const
+            
+            // Parameters: array decay to pointer (C standard).
+            // Fold a const parameter or a const array into that one call.
+            if decay then
+                pointee_const := is_const or ty.is_const
+            end
+            emit_type_specifier(out, ty.element_type, nil, 0, true, false, false, pointee_const)
             dynbuf_append_char(out, '*')        // ensure pointer
 
             if name <> nil and length > 0 then

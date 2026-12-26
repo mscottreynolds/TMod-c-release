@@ -31,9 +31,6 @@ typedef float real;
  */
 
 /* === IMPORT === */
-#include "tmodc.h"
-
-/* === IMPORT === */
 #include "../../System.h"
 
 /* === IMPORT === */

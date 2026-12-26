@@ -3,7 +3,7 @@ program test_tmodc()
 import size_t from "stddef.h"
 import fprintf, stdout, from "stdio.h"
 import strlen from "string.h"
-
+import INTEGER_MAX, INTEGER_MIN, CARDINAL_MAX from tmodc.tmodc
 
 (**
  * Basic string type.
@@ -40,4 +40,7 @@ begin
 
     fprintf(stdout, "%s:%zu\n", str.value, str.length)
     fprintf(stdout, "%s:%zu\n", cstring(str), length(str))
+    fprintf(stdout, "INTEGER_MAX: %d\n", INTEGER_MAX)
+    fprintf(stdout, "INTEGER_MIN: %d\n", INTEGER_MIN)
+    fprintf(stdout, "CARDINAL_MAX: %u\n", CARDINAL_MAX)
 end

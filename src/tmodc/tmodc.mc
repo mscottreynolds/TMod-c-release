@@ -9,7 +9,8 @@ import size_t,
 import int8_t, int16_t, int32_t, int64_t, uint8_t, uint16_t, uint32_t, uint64_t,
     from "stdint.h"
 import from "stdbool.h"
-import from "limits.h"
+import INT_MAX, INT_MIN, UINT_MAX, 
+    from "limits.h"
 import from "float.h"
 import from "assert.h"
 import from "stdlib.h"
@@ -44,6 +45,10 @@ export type String = struct
     length: size_t                  // Initialize with strlen("...")
 end
 
+
+export define INTEGER_MAX = INT_MAX
+export define INTEGER_MIN = INT_MIN
+export define CARDINAL_MAX = UINT_MAX
 
 end tmodc
 

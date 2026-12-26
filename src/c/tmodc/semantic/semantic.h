@@ -98,6 +98,11 @@ typedef struct tmodc__semantic__semantic__TSemanticContext {
     size_t range_count;
     size_t range_cap;
     int range_seq;
+    tmodc__node__pTSymbol* local_syms;
+    size_t local_count;
+    size_t local_cap;
+    bool count_local_read;
+    bool warn_unused_param;
 } tmodc__semantic__semantic__TSemanticContext;
 
 /**
@@ -481,7 +486,7 @@ void tmodc__semantic__semantic__semantic_register_decl(tmodc__semantic__semantic
  */
 
 /* === PROC/FUNC EXPORT === */
-void tmodc__semantic__semantic__semantic_analyze(tmodc__arena__Arena* arena, tmodc__node__pNode root, const char* source_path);
+void tmodc__semantic__semantic__semantic_analyze(tmodc__arena__Arena* arena, tmodc__node__pNode root, const char* source_path, bool warn_unused_param);
 
 void tmodc__semantic__semantic(void);
 

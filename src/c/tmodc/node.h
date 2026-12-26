@@ -871,6 +871,7 @@ typedef struct tmodc__node__TSymbol {
     bool slice_local;
     bool slice_from_formal;
     bool slice_escapes;
+    bool was_read;
 } tmodc__node__TSymbol;
 
 /**

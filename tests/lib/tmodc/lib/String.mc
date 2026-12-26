@@ -12,6 +12,7 @@ module tmodc.lib.String(str: string): TString
 export type TString = struct
     value: string
     length: integer
+    capacity: integer
 end
 
 export function TString::TString(s: string, l: integer): TString

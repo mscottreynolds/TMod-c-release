@@ -643,6 +643,7 @@ export type TSymbol = struct
 	slice_local: 		bool 			// slice points into an automatic object
 	slice_from_formal:	bool 			// slice was copied from a formal of this body
 	slice_escapes: 		bool 			// body stores a slice formal outside that body
+	was_read: 			bool 			// VAR, LET, or CONST was read
 end
 
 export type pTSymbol		= ^TSymbol
@@ -677,6 +678,7 @@ begin
 	s^.slice_local 			:= false
 	s^.slice_from_formal 	:= false
 	s^.slice_escapes 		:= false
+	s^.was_read 			:= false
 
 	inc(arena^.symbols)
 	return s

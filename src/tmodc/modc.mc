@@ -79,6 +79,7 @@ type TCommandLine = struct
     write_mt: bool          (* -T seen; write Unit.mt *)
     check_mt: bool          (* --check-mt *)
     require_mt: bool        (* --require-mt *)
+    warn_unused_param: bool (* --unused-parameter *)
     mc_input_file: pchar
     c_output_path: pchar    (* explicit path only; nil = output from unit name *)
     h_output_path: pchar
@@ -384,6 +385,7 @@ end resolve_output_path
     results.write_mt := false
     results.check_mt := false
     results.require_mt := false
+    results.warn_unused_param := false
     results.mc_input_file := nil
     results.c_output_path := nil
     results.h_output_path := nil
@@ -419,6 +421,7 @@ end resolve_output_path
                 fprintf(stderr, "  --debug          Turn on debug statements (default off)\n")
                 fprintf(stderr, "  --assert-off     Turn off assert statements (default on)\n")
                 fprintf(stderr, "  --dbc-off        Turn off DbC statements (default on)\n")
+                fprintf(stderr, "  --unused-parameter  Warn when a formal is never read\n")
                 fprintf(stderr, "  -v, --version    Display version and exit\n")
                 fprintf(stderr, "  -h, --help       Show this help\n")
                 fprintf(stderr, "\n")
@@ -436,6 +439,9 @@ end resolve_output_path
 
             elsif strcmp(arg, "--dbc-off") == 0 then
                 results.dbc_off := true
+
+            elsif strcmp(arg, "--unused-parameter") == 0 or strcmp(arg, "-Wunused-parameter") == 0 then
+                results.warn_unused_param := true
 
             elsif strcmp(arg, "-q") == 0 or strcmp(arg, "--quiet") == 0 then
                 results.be_quiet := true
@@ -963,7 +969,7 @@ begin
                 var header_base: pchar = nil
 
                 // Perform semantic analysis
-                semantic_analyze(@arena, ast, input_file)
+                semantic_analyze(@arena, ast, input_file, options.warn_unused_param)
 
                 unit_name := ast.program_decl.name
                 unit_len := ast.program_decl.name_len
@@ -1065,11 +1071,11 @@ begin
                     free(header_base)
                 end
             elsif options.show_ast then
-                // Perform semantic analysis and display AST
+                // Display AST and then perform semantic analysis.
                 // printf("0000:0000 %s: ", input_file)
                 // printf("Abstract Syntax Tree with Semantic Analysis\n")
-                semantic_analyze(@arena, ast, input_file)
                 node_print(ast, 0)
+                semantic_analyze(@arena, ast, input_file, options.warn_unused_param)
                 print_unit_summary(source, p.token_count + 1, arena.nodes, arena.symbols, arena.warnings)
             else
                 // Default, show AST without semantic_analysis

@@ -2,6 +2,22 @@
 
 > **Rebrand (July 2026):** Public name **TMod-c**; legacy **Mod-c** during transition. Compiler binary target: **`tmodc`** ( **`modc`** alias retained).
 
+## Version 0.29.2.305
+- **Unread local.** A `VAR`, `LET`, or `CONST` defined in a procedure body or the program body warns when it is never read. The warning is `semantic_warn_unread_locals: NAME is never read`. It names the declaration and increments the summary's warning count. The check is on by default.
+- A bare `:=` does not count as a read. `+=` and the other compound assignments do. A name in `ASSERT`, a brace list, `countof`, or `@n` counts. A `for` index counts, including `for j :=` on an existing local. File-scope names are not checked.
+- A call through a local, `fp(99)`, looks the name up on the call. That lookup sets the same read mark. `tests/test_callable_field.mc`, `tests/test_range.mc`, and `tests/test_slice_fp.mc` are quiet.
+- `tests/test2_unread_local.mc` names `quiet`, `forgotten`, `LIMIT`, and `skipped`. Nine `test_*` files still warn, 24 times. Those locals are written and never read. A warning does not fail the compile.
+- **Unread parameter.** The same mark covers a formal. The warning is `semantic_warn_unread_params: NAME is never read`. It runs only when `--unused-parameter` or `-Wunused-parameter` is passed. The two spellings are one switch. Help names `--unused-parameter`. A prototype with no body is not checked.
+- `tests/test2_unread_param.mc` is silent with no flag. With either spelling it names `quiet` and `written`. `make test` does not pass the flag.
+
+## Version 0.29.2.304
+- **Imported `define` spelling.** An imported `define` from a package qualident keeps the macro text. `semantic_apply_import_c_name` returns before it stamps `c_name` when the export is `MH_KIND_DEFINE`. `export define INTEGER_MAX = INT_MAX` in `tmodc.tmodc` is `#define INTEGER_MAX INT_MAX` in the header, and a client emits `INTEGER_MAX`. The use is not `tmodc__tmodc__INTEGER_MAX`. A raw `#define` stays unbound. The `.mh` line stays `export define NAME complete`. The replacement list stays in the header.
+- Two modules that export the same macro name still collide when both headers are included. `AS` renames the TMod-c binding and leaves both `#define` lines. Giving `define` a meaning apart from `#define` stays unscheduled.
+
+## Version 0.29.2.303
+- **One pointee `const`.** A decayed array parameter was emitted as `const const char *`. `const char[]`, `const s: char[]`, `const array[] of char`, and `array[] of const char` now emit one `const` on the pointer target. `char[]` stays `char *`. `VAR` and `REF` keep the previous path. A nested formal, `array[] of array[N]`, still uses the slice-pointer declarator. The C type is unchanged. `emit_type_specifier` in `codegen_common.mc` is the only compiler edit.
+- **Tests.** Format strings match the emitted type. `integer` and `sizeof` use `%d`. `time_t` uses `%ld`. A `1ULL` shift uses `%llu`. `strlen` stored in an `integer` field is `as integer`. `writeln` passes a `string` without `as ^char`. Files: `tests/test_bitset.mc`, `tests/test_external.mc`, `tests/test_import_layout.mc`, `tests/test_method.mc`, `tests/test_packed.mc`, `tests/test_slice.mc`, and `tests/test_union.mc`.
+
 ## Version 0.29.2.302
 - **AST summary.** After the tree, stdout prints one fact per line: lines, bytes, tokens, nodes, symbols, and warnings. `-a` prints it after semantic analysis. A run that prints the tree and does not generate C prints the same block. `-C`, `-H`, `-M`, and `-T` do not.
 - Lines count source lines. A final newline does not add an empty line. Bytes are the source bytes up to the terminating NUL. Tokens are the lexer tokens, including newlines, comments, and EOF. `parse` primes the lexer and then sets the count to 0, so the summary adds that primed token back.

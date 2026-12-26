@@ -68,3 +68,11 @@ begin
 
 	ensure n == false
 end
+
+// build/test/test_dbc.c: In function ‘test_dbc’:
+// build/test/test_dbc.c:97:1: warning: assuming signed overflow does not occur when changing X +- C1 cmp C2 to X cmp C2 -+ C1 [-Wstrict-overflow]
+//    97 | }
+//       | ^
+// build/test/test_dbc.c:97:1: warning: assuming signed overflow does not occur when changing X +- C1 cmp C2 to X cmp C2 -+ C1 [-Wstrict-overflow]
+// build/test/test_dbc.c:97:1: warning: assuming signed overflow does not occur when changing X +- C1 cmp C2 to X cmp C2 -+ C1 [-Wstrict-overflow]
+// build/test/test_dbc.c:97:1: warning: assuming signed overflow does not occur when changing X +- C1 cmp C2 to X cmp C2 -+ C1 [-Wstrict-overflow]

@@ -90,4 +90,13 @@ typedef struct tmodc__tmodc__String {
     size_t length;
 } tmodc__tmodc__String;
 
+/* === DEFINE EXPORT === */
+#define INTEGER_MAX INT_MAX
+
+/* === DEFINE EXPORT === */
+#define INTEGER_MIN INT_MIN
+
+/* === DEFINE EXPORT === */
+#define CARDINAL_MAX UINT_MAX
+
 #endif /* MODC_HEADER_tmodc_H */

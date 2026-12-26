@@ -17,11 +17,11 @@ end
 
 procedure writeln(s: string)
 begin
-	printf("%s\n", s as ^char)
+	printf("%s\n", s)
 end
 
 begin
 	var c: Counter
 	c.value := 42
-	printf("test_method: n=%ld\n", Counter::get(c))
+	printf("test_method: n=%d\n", Counter::get(c))
 end test_method

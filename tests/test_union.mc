@@ -22,9 +22,9 @@ begin
 	v.f := 1.5
 	printf("f=%f\n", v.f)
 
-	printf("sizeof(v)=%zu\n", sizeof(v))
-	printf("sizeof(v.i)=%zu\n", sizeof(v.i))
-	printf("sizeof(v.f)=%zu\n", sizeof(v.f))
+	printf("sizeof(v)=%d\n", sizeof(v))
+	printf("sizeof(v.i)=%d\n", sizeof(v.i))
+	printf("sizeof(v.f)=%d\n", sizeof(v.f))
 
 	v.a.l := 65535
 	printf("v.a.l=%ld\n", v.a.l)

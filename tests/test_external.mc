@@ -13,7 +13,8 @@ begin
 
 	t := time(nil)
 	printf("sizeof(time_t), sizeof(t), sizeof(integer): %d, %d, %d\n", sizeof(time_t), sizeof(t), sizeof(integer))
-	printf("t = %d\n", t)
+
+	printf("t = %ld\n", t)
 	printf("sizeof(time_t2): %d, sizeof(integer): %d\n", sizeof(time_t2), sizeof(integer))
 end
 
