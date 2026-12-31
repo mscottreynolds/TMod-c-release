@@ -63,6 +63,9 @@ typedef float real;
 #include "semantic/semantic.h"
 
 /* === IMPORT === */
+#include "mh/mh_reader.h"
+
+/* === IMPORT === */
 #include "dynbuf.h"
 
 /* === IMPORT === */

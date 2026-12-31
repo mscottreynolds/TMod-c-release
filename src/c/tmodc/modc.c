@@ -30,6 +30,7 @@
 #include "codegen/codegen.h"
 #include "codegen/codegen_common.h"
 #include "semantic/semantic.h"
+#include "mh/mh_reader.h"
 #include "dynbuf.h"
 #include "arena.h"
 #include "semantic/symtab.h"
@@ -37,6 +38,7 @@
 #include "lexer/Lexer.h"
 typedef struct TCommandLine TCommandLine;
 typedef char* pchar;
+typedef const char* pcchar;
 typedef FILE* pFILE;
 typedef bool* pbool;
 typedef char* array_of_pchar[];
@@ -62,6 +64,8 @@ typedef struct TCommandLine {
     pchar mh_output_path;
     pchar output_dir;
     pchar output_base;
+    integer mh_inc_count;
+    pcchar mh_inc_dirs[16];
     integer mc_input_count;
     pchar mc_inputs[512];
 } TCommandLine;
@@ -98,13 +102,13 @@ static bool ends_with(string s, string suffix)
     {
                 return false;
     }
-    size_t slen_l108_c13 = strlen(s);
-    size_t xlen_l109_c13 = strlen(suffix);
-    if (slen_l108_c13 < xlen_l109_c13)
+    size_t slen_l109_c13 = strlen(s);
+    size_t xlen_l110_c13 = strlen(suffix);
+    if (slen_l109_c13 < xlen_l110_c13)
     {
                 return false;
     }
-        return memcmp(s + (slen_l108_c13 - xlen_l109_c13), suffix, xlen_l109_c13) == 0;
+        return memcmp(s + (slen_l109_c13 - xlen_l110_c13), suffix, xlen_l110_c13) == 0;
 }
 
 static pchar path_file_stem(string path, size_t* out_len)
@@ -195,11 +199,11 @@ static pchar path_replace_ext(string path, string new_ext)
     tmodc__dynbuf__dynbuf_appendn(&buf, path, stem_len);
     tmodc__dynbuf__dynbuf_append(&buf, new_ext);
     /* return value captured before defers */
-    pchar __ret_l194 = tmodc__utils__utils_strndup((buf).data, (buf).used);
+    pchar __ret_l195 = tmodc__utils__utils_strndup((buf).data, (buf).used);
     /* DEFER cleanup (unwinding to function) */
     /* DEFER end */
     tmodc__dynbuf__dynbuf_free(&buf);
-    return __ret_l194;
+    return __ret_l195;
 }
 
 static bool is_mc_source_path(string s)
@@ -319,11 +323,11 @@ static pchar build_output_file_path(string dir, string base, size_t base_len, st
     tmodc__dynbuf__dynbuf_appendn(&buf, base, base_len);
     tmodc__dynbuf__dynbuf_append(&buf, ext);
     /* return value captured before defers */
-    pchar __ret_l319 = tmodc__utils__utils_strndup((buf).data, (buf).used);
+    pchar __ret_l320 = tmodc__utils__utils_strndup((buf).data, (buf).used);
     /* DEFER cleanup (unwinding to function) */
     /* DEFER end */
     tmodc__dynbuf__dynbuf_free(&buf);
-    return __ret_l319;
+    return __ret_l320;
 }
 
 static pchar resolve_output_path(string input_file, string unit_name, size_t unit_name_len, string output_dir_opt, string output_base_opt, string ext)
@@ -358,10 +362,10 @@ static pchar resolve_output_path(string input_file, string unit_name, size_t uni
         }
         dir = dir_owned;
     }
-    pchar result_l353_c15 = build_output_file_path(dir, base, base_len, ext);
+    pchar result_l354_c15 = build_output_file_path(dir, base, base_len, ext);
     free(stem_owned);
     free(dir_owned);
-        return result_l353_c15;
+        return result_l354_c15;
 }
 
 static TCommandLine parse_command_line(char** args, integer args_length)
@@ -390,6 +394,7 @@ static TCommandLine parse_command_line(char** args, integer args_length)
     (results).mh_output_path = nil;
     (results).output_dir = nil;
     (results).output_base = nil;
+    (results).mh_inc_count = 0;
     (results).mc_input_count = 0;
     if (argc > 1)
     {
@@ -409,13 +414,15 @@ static TCommandLine parse_command_line(char** args, integer args_length)
                     fprintf(stderr, "  -C [file.c]      Generate C and companion .h; default stem from the source filename\n");
                     fprintf(stderr, "                   Several .mc: omit [file.c]; use -d for a shared output directory\n");
                     fprintf(stderr, "  -H [file.h]      Generate header; default stem from the source filename\n");
-                    fprintf(stderr, "  -M [file.mh]     Generate modc-mh/1 export table\n");
+                    fprintf(stderr, "  -M [file.mh]     Generate modc-mh/1 export table beside the source\n");
+                    fprintf(stderr, "                   A written path receives that copy\n");
                     fprintf(stderr, "  -T               Write Unit.mt beside the source; no semantic analysis\n");
                     fprintf(stderr, "  --check-mt       Compare exports with Unit.mt and write nothing\n");
                     fprintf(stderr, "  --require-mt     Fail when Unit.mt is missing\n");
                     fprintf(stderr, "  -d directory     Output directory for auto-named -C/-H files\n");
                     fprintf(stderr, "  -b basename      Output base name (stem) for auto-named -C/-H files\n");
                     fprintf(stderr, "                   (-b and explicit -C/-H/-M paths are illegal with several inputs)\n");
+                    fprintf(stderr, "  -I directory     Also search directory for .mh files\n");
                     fprintf(stderr, "\n");
                     fprintf(stderr, "  -q, --quiet      Quiet operation\n");
                     fprintf(stderr, "  --debug          Turn on debug statements (default off)\n");
@@ -513,6 +520,17 @@ static TCommandLine parse_command_line(char** args, integer args_length)
                     i++;
                     (results).output_base = args[i];
                 }
+                else if (strcmp(arg, "-I") == 0 && i + 1 < argc)
+                {
+                    if ((results).mh_inc_count >= 16)
+                    {
+                        fprintf(stderr, "ERROR: more than 16 -I directories\n");
+                        exit(1);
+                    }
+                    i++;
+                    (results).mh_inc_dirs[(results).mh_inc_count] = args[i];
+                    (results).mh_inc_count++;
+                }
                 else if (arg[0] == '-')
                 {
                     fprintf(stderr, "Mod-c: Error: Invalid option '%s'\n", arg);
@@ -541,8 +559,8 @@ static TCommandLine parse_command_line(char** args, integer args_length)
 
 static size_t get_file_size(pFILE fp)
 {
-    long file_pos_l531_c17 = ftell(fp);
-    if (file_pos_l531_c17 < 0)
+    long file_pos_l544_c17 = ftell(fp);
+    if (file_pos_l544_c17 < 0)
     {
                 return 0;
     }
@@ -550,46 +568,46 @@ static size_t get_file_size(pFILE fp)
     {
                 return 0;
     }
-    long file_end_l539_c17 = ftell(fp);
-    fseek(fp, file_pos_l531_c17, SEEK_SET);
-    if (file_end_l539_c17 < 0)
+    long file_end_l552_c17 = ftell(fp);
+    fseek(fp, file_pos_l544_c17, SEEK_SET);
+    if (file_end_l552_c17 < 0)
     {
                 return 0;
     }
-        return (size_t)file_end_l539_c17;
+        return (size_t)file_end_l552_c17;
 }
 
 static pchar allocate_source_file(pchar input_file)
 {
     pchar source = nil;
-    pFILE fp_l560_c11 = fopen(input_file, "r");
-    if (fp_l560_c11 == nil)
+    pFILE fp_l573_c11 = fopen(input_file, "r");
+    if (fp_l573_c11 == nil)
     {
         perror("ERROR: modc.allocate_source_file: Cannot open input file");
     }
     else
     {
         /* DEFER begin */
-        size_t fsize_l565_c18 = get_file_size(fp_l560_c11);
-        if (fsize_l565_c18 == 0 && ftell(fp_l560_c11) != 0)
+        size_t fsize_l578_c18 = get_file_size(fp_l573_c11);
+        if (fsize_l578_c18 == 0 && ftell(fp_l573_c11) != 0)
         {
             perror("ERROR: modc.allocate_source_file: Cannot determine file size");
         }
         else
         {
-            source = malloc(fsize_l565_c18 + 1);
+            source = malloc(fsize_l578_c18 + 1);
             if (source == nil)
             {
                 perror("ERROR: modc.allocate_source_file: Memory allocation failed");
             }
             else
             {
-                fread(source, 1, fsize_l565_c18, fp_l560_c11);
-                source[fsize_l565_c18] = '\0';
+                fread(source, 1, fsize_l578_c18, fp_l573_c11);
+                source[fsize_l578_c18] = '\0';
             }
         }
         /* DEFER end */
-        fclose(fp_l560_c11);
+        fclose(fp_l573_c11);
     }
         return source;
 }
@@ -604,16 +622,16 @@ static int write_buffer_file(tmodc__dynbuf__DynBuf* buf, pchar file_name, bool q
     }
     else if (((*buf)).used > 0)
     {
-        pFILE out_file_l596_c21 = fopen(file_name, "w");
-        if (out_file_l596_c21 == nil)
+        pFILE out_file_l609_c21 = fopen(file_name, "w");
+        if (out_file_l609_c21 == nil)
         {
             perror("ERROR: modc.write_buffer_file: Cannot open out_file");
             return_code += 1;
         }
         else
         {
-            fputs(((*buf)).data, out_file_l596_c21);
-            fclose(out_file_l596_c21);
+            fputs(((*buf)).data, out_file_l609_c21);
+            fclose(out_file_l609_c21);
             if (!quiet)
             {
                 printf("Code generation complete: %s\n", file_name);
@@ -730,19 +748,19 @@ static bool mt_template_present(pchar input_file, string unit_name, size_t unit_
     if (fp == nil)
     {
         /* return value captured before defers */
-        bool __ret_l731 = false;
+        bool __ret_l744 = false;
         /* DEFER cleanup (unwinding to function) */
     /* DEFER end */
     free(mt_path);
-        return __ret_l731;
+        return __ret_l744;
     }
     fclose(fp);
     /* return value captured before defers */
-    bool __ret_l734 = true;
+    bool __ret_l747 = true;
     /* DEFER cleanup (unwinding to function) */
     /* DEFER end */
     free(mt_path);
-    return __ret_l734;
+    return __ret_l747;
 }
 
 static int check_mt_file(tmodc__codegen__codegen__InitialContext* context, pchar input_file, string unit_name, size_t unit_len, bool quiet)
@@ -762,11 +780,11 @@ static int check_mt_file(tmodc__codegen__codegen__InitialContext* context, pchar
     {
         fprintf(stderr, "ERROR: --check-mt: cannot read template %s\n", mt_path);
         /* return value captured before defers */
-        int __ret_l760 = 1;
+        int __ret_l773 = 1;
         /* DEFER cleanup (unwinding to function) */
     /* DEFER end */
     free(mt_path);
-        return __ret_l760;
+        return __ret_l773;
     }
     /* DEFER begin */
     tmodc__dynbuf__dynbuf_init(&mh_buf);
@@ -776,7 +794,7 @@ static int check_mt_file(tmodc__codegen__codegen__InitialContext* context, pchar
     {
         fprintf(stderr, "ERROR: --check-mt: exports differ from %s\n", mt_path);
         /* return value captured before defers */
-        int __ret_l770 = 1;
+        int __ret_l783 = 1;
         /* DEFER cleanup (unwinding to function) */
     /* DEFER end */
     tmodc__dynbuf__dynbuf_free(&mh_buf);
@@ -784,14 +802,14 @@ static int check_mt_file(tmodc__codegen__codegen__InitialContext* context, pchar
     free(mt_text);
     /* DEFER end */
     free(mt_path);
-        return __ret_l770;
+        return __ret_l783;
     }
     if (!quiet)
     {
         printf("check-mt: %s\n", mt_path);
     }
     /* return value captured before defers */
-    int __ret_l775 = 0;
+    int __ret_l788 = 0;
     /* DEFER cleanup (unwinding to function) */
     /* DEFER end */
     tmodc__dynbuf__dynbuf_free(&mh_buf);
@@ -799,7 +817,7 @@ static int check_mt_file(tmodc__codegen__codegen__InitialContext* context, pchar
     free(mt_text);
     /* DEFER end */
     free(mt_path);
-    return __ret_l775;
+    return __ret_l788;
 }
 
 static bool mt_literal_integer(tmodc__node__pNode n, integer* out_val)
@@ -821,16 +839,16 @@ static void mt_stamp_local_consts(tmodc__arena__Arena* arena, tmodc__node__pNode
                 return;
     }
     {
-        const size_t __for_end_l801_c8 = ((((*root)).program_decl).count);
-        for (i = 1; i <= __for_end_l801_c8; i++)
+        const size_t __for_end_l814_c8 = ((((*root)).program_decl).count);
+        for (i = 1; i <= __for_end_l814_c8; i++)
         {
             {
                 tmodc__node__pNode d = (((*root)).program_decl).decls[i - 1];
                 if (d != nil && ((*d)).kind == 7)
                 {
                     {
-                        const size_t __for_end_l805_c16 = ((((*d)).const_decl).count);
-                        for (j = 1; j <= __for_end_l805_c16; j++)
+                        const size_t __for_end_l818_c16 = ((((*d)).const_decl).count);
+                        for (j = 1; j <= __for_end_l818_c16; j++)
                         {
                             {
                                 tmodc__node__pNode item = (((*d)).const_decl).items[j - 1];
@@ -863,11 +881,11 @@ static int generate_from_ast(tmodc__codegen__codegen__InitialContext context, pc
     (context).out = nil;
     return_code += write_buffer_file(&out_buffer, file_name, quiet);
     /* return value captured before defers */
-    int __ret_l847 = return_code;
+    int __ret_l860 = return_code;
     /* DEFER cleanup (unwinding to function) */
     /* DEFER end */
     tmodc__dynbuf__dynbuf_free(&out_buffer);
-    return __ret_l847;
+    return __ret_l860;
 }
 
 static void print_unit_summary(pchar source, size_t tokens, size_t nodes, size_t symbols, size_t warnings)
@@ -1008,7 +1026,7 @@ static int process_one_unit(TCommandLine options, pchar input_file)
                 }
                 if ((options).generate_mh && mh_file == nil)
                 {
-                    mh_auto = resolve_output_path(input_file, unit_name, unit_len, (options).output_dir, (options).output_base, ".mh");
+                    mh_auto = resolve_output_path(input_file, unit_name, unit_len, nil, nil, ".mh");
                     mh_file = mh_auto;
                 }
                 if (h_file != nil)
@@ -1174,6 +1192,7 @@ int tmodc__modc(char** args, integer args_length)
                         return 1;
         }
     }
+    tmodc__mh__mh_reader__mh_set_include_dirs(&(options).mh_inc_dirs[0], (size_t)(options).mh_inc_count);
     i = 0;
     while (i < (options).mc_input_count)
     {

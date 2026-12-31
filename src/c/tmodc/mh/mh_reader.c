@@ -25,6 +25,8 @@ void tmodc__mh__mh_reader(void);
  * One formal: [var|ref|const] type-spec
  */
 /** One field: name: type-spec, or an anonymous union ( ... ). */
+static tmodc__mh__mh_reader__pcchar mh_inc_dir[16] = {0};
+static size_t mh_inc_count = 0;
 static bool mh_ends_with(const char* s, size_t length, const char* suffix);
 static bool mh_import_source_is_quoted(const char* path, size_t path_len);
 static bool mh_qualident_to_mh_relpath(tmodc__mh__mh_reader__pcchar inner, size_t inner_len, char* out, size_t out_cap);
@@ -35,6 +37,8 @@ static size_t mh_dirname_len(const char* path);
 static bool mh_package_root_len(const char* source_path, const char* package_path, size_t package_path_len, const char* unit_name, size_t unit_name_len, size_t* root_len);
 static bool mh_join_path(const char* root, size_t root_len, const char* rel, size_t rel_len, char* out, size_t out_cap);
 static bool mh_include_from_mh(const char* source_path, const char* resolved, char* out, size_t out_cap);
+static bool mh_file_readable(const char* path);
+static void mh_search_include_dirs(char* out, size_t out_cap, const char* rel);
 static void mh_use_mt_if_mh_missing(char* out);
 static void mh_module_grow(tmodc__mh__mh_reader__MhModule* m);
 static void mh_module_add(tmodc__mh__mh_reader__MhModule* m, tmodc__mh__mh_reader__MhExport exp);
@@ -572,6 +576,100 @@ static bool mh_include_from_mh(const char* source_path, const char* resolved, ch
         return true;
 }
 
+/**
+ * Directories tried after the usual .mh path misses.
+ * The pointers stay owned by the command line.
+ */
+void tmodc__mh__mh_reader__mh_set_include_dirs(tmodc__mh__mh_reader__pcchar* dirs, size_t count)
+{
+    size_t i = 0;
+    size_t n = 0;
+    if (count > (size_t)16)
+    {
+        n = (size_t)16;
+    }
+    else
+    {
+        n = count;
+    }
+    mh_inc_count = n;
+    if (dirs == nil)
+    {
+        mh_inc_count = 0;
+                return;
+    }
+    {
+        const size_t __for_end_l643_c5 = (n);
+        for (i = 1; i <= __for_end_l643_c5; i++)
+        {
+            {
+                mh_inc_dir[i - 1] = dirs[i - 1];
+            }
+        }
+    }
+}
+
+static bool mh_file_readable(const char* path)
+{
+    FILE* fp = nil;
+    if (path == nil || path[0] == '\0')
+    {
+                return false;
+    }
+    fp = fopen(path, "r");
+    if (fp == nil)
+    {
+                return false;
+    }
+    fclose(fp);
+        return true;
+}
+
+static void mh_search_include_dirs(char* out, size_t out_cap, const char* rel)
+{
+    size_t i = 0;
+    tmodc__mh__mh_reader__pchar saved[4096] = {0};
+    size_t n = 0;
+    if (out == nil || rel == nil)
+    {
+                return;
+    }
+    if (mh_file_readable(out))
+    {
+                return;
+    }
+    n = strlen(out);
+    if (n + 1 > ((integer)sizeof(saved)))
+    {
+                return;
+    }
+    memcpy(&saved[0], out, n + 1);
+    {
+        const size_t __for_end_l686_c5 = (mh_inc_count);
+        for (i = 1; i <= __for_end_l686_c5; i++)
+        {
+            {
+                if (mh_inc_dir[i - 1] == nil)
+                {
+                                        /* INVARIANT (on loop exit) */
+                    continue;
+                }
+                if (!mh_join_path(mh_inc_dir[i - 1], strlen(mh_inc_dir[i - 1]), rel, strlen(rel), out, out_cap))
+                {
+                                        /* INVARIANT (on loop exit) */
+                    continue;
+                }
+                mh_use_mt_if_mh_missing(out);
+                if (mh_file_readable(out))
+                {
+                                        return;
+                }
+            }
+        }
+    }
+    memcpy(out, &saved[0], n + 1);
+}
+
 static void mh_use_mt_if_mh_missing(char* out)
 {
     size_t n = 0;
@@ -651,6 +749,7 @@ bool tmodc__mh__mh_reader__mh_resolve_import_path(const char* source_path, const
                         return false;
         }
         mh_use_mt_if_mh_missing(out);
+        mh_search_include_dirs(out, out_cap, &rel[0]);
                 return true;
     }
     if (rel_len > 0 && rel[0] == '/')
@@ -677,12 +776,13 @@ bool tmodc__mh__mh_reader__mh_resolve_import_path(const char* source_path, const
     {
         snprintf(out, out_cap, "%s%s", dir, &rel[0]);
     }
+    mh_search_include_dirs(out, out_cap, &rel[0]);
     /* return value captured before defers */
-    bool __ret_l727 = true;
+    bool __ret_l813 = true;
     /* DEFER cleanup (unwinding to function) */
     /* DEFER end */
     free(dir);
-    return __ret_l727;
+    return __ret_l813;
 }
 
 static void mh_module_grow(tmodc__mh__mh_reader__MhModule* m)
@@ -765,8 +865,8 @@ const tmodc__mh__mh_reader__MhExport* tmodc__mh__mh_reader__mh_module_find(const
                 return nil;
     }
     {
-        const size_t __for_end_l783_c5 = (((*m)).count);
-        for (i = 1; i <= __for_end_l783_c5; i++)
+        const size_t __for_end_l869_c5 = (((*m)).count);
+        for (i = 1; i <= __for_end_l869_c5; i++)
         {
             {
                 tmodc__mh__mh_reader__MhExport* exp = &((*m)).exports[i - 1];
@@ -802,15 +902,15 @@ void tmodc__mh__mh_reader__mh_module_free(tmodc__mh__mh_reader__MhModule* m)
     ((*m)).module_name = nil;
     ((*m)).module_name_len = 0;
     {
-        const size_t __for_end_l818_c5 = (((*m)).count);
-        for (i = 1; i <= __for_end_l818_c5; i++)
+        const size_t __for_end_l904_c5 = (((*m)).count);
+        for (i = 1; i <= __for_end_l904_c5; i++)
         {
             {
                 if ((((*m)).exports[i - 1]).formals != nil)
                 {
                     {
-                        const size_t __for_end_l821_c7 = ((((*m)).exports[i - 1]).formal_count);
-                        for (j = 1; j <= __for_end_l821_c7; j++)
+                        const size_t __for_end_l907_c7 = ((((*m)).exports[i - 1]).formal_count);
+                        for (j = 1; j <= __for_end_l907_c7; j++)
                         {
                             {
                                 mh_type_spec_free_tree(&((((*m)).exports[i - 1]).formals[j - 1]).spec);
@@ -824,8 +924,8 @@ void tmodc__mh__mh_reader__mh_module_free(tmodc__mh__mh_reader__MhModule* m)
                 if ((((*m)).exports[i - 1]).fields != nil)
                 {
                     {
-                        const size_t __for_end_l829_c7 = ((((*m)).exports[i - 1]).field_count);
-                        for (j = 1; j <= __for_end_l829_c7; j++)
+                        const size_t __for_end_l915_c7 = ((((*m)).exports[i - 1]).field_count);
+                        for (j = 1; j <= __for_end_l915_c7; j++)
                         {
                             {
                                 mh_type_spec_free_tree(&((((*m)).exports[i - 1]).fields[j - 1]).spec);

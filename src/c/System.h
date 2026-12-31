@@ -31,6 +31,9 @@ typedef float real;
 typedef char* pchar;
 
 /* == TYPE EXPORT == */
+typedef const char* pcchar;
+
+/* == TYPE EXPORT == */
 typedef void* pvoid;
 
 /* == TYPE EXPORT == */
@@ -46,6 +49,17 @@ typedef pvoid* ppvoid;
 
 /* === TYPE EXPORT === */
 /* extern type va_list (foreign) */
+
+/** standard in/out streams */
+
+/* === LET/VAR/CONST EXPORT === */
+extern FILE* stdin;
+
+/* === LET/VAR/CONST EXPORT === */
+extern FILE* stdout;
+
+/* === LET/VAR/CONST EXPORT === */
+extern FILE* stderr;
 
 /** stdlib functions */
 

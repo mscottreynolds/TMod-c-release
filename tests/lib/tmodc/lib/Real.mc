@@ -7,7 +7,7 @@ module tmodc.lib.Real(r: real): TReal
  *)
 
 
-import snprintf from "stdio.h"
+import snprintf from System
 
 (**
  * Basic TReal type

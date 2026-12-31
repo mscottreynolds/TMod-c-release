@@ -617,6 +617,90 @@ begin
 end mh_include_from_mh
 
 
+const MH_INC_MAX: integer = 16
+var mh_inc_dir: array[16] of pcchar
+var mh_inc_count: size_t = 0
+
+(**
+ * Directories tried after the usual .mh path misses.
+ * The pointers stay owned by the command line.
+ *)
+export procedure mh_set_include_dirs(dirs: ^pcchar, count: size_t)
+begin
+	var i: size_t = 0
+	var n: size_t = 0
+
+	if count > MH_INC_MAX as size_t then
+		n := MH_INC_MAX as size_t
+	else
+		n := count
+	end
+	mh_inc_count := n
+	if dirs == nil then
+		mh_inc_count := 0
+		return
+	end
+	for i := 1 to n do
+		mh_inc_dir[i - 1] := dirs[i - 1]
+	end
+end mh_set_include_dirs
+
+
+function mh_file_readable(path: const ^char): bool
+begin
+	var fp: ^FILE = nil
+
+	if path == nil or path[0] == '\0' then
+		return false
+	end
+	fp := fopen(path, "r")
+	if fp == nil then
+		return false
+	end
+	fclose(fp)
+	return true
+end mh_file_readable
+
+
+(*
+ * out is the usual path. Keep it when it can be opened.
+ * Otherwise try each -I directory joined with rel.
+ *)
+procedure mh_search_include_dirs(out: ^char, out_cap: size_t, rel: const ^char)
+begin
+	var i: size_t = 0
+	var saved: array[4096] of pchar
+	var n: size_t = 0
+
+	if out == nil or rel == nil then
+		return
+	end
+	if mh_file_readable(out) then
+		return
+	end
+	n := strlen(out)
+	if n + 1 > sizeof(saved) then
+		return
+	end
+	memcpy(@saved[0], out, n + 1)
+	for i := 1 to mh_inc_count do
+	if mh_inc_dir[i - 1] == nil then
+		continue
+	end
+	if not mh_join_path(mh_inc_dir[i - 1], strlen(mh_inc_dir[i - 1]),
+			rel, strlen(rel), out, out_cap) then
+ 		continue
+ 	end
+ 	mh_use_mt_if_mh_missing(out)
+ 	if mh_file_readable(out) then
+ 		return
+ 	end
+ end
+ memcpy(out, @saved[0], n + 1)
+end mh_search_include_dirs
+
+
+
 (*
  * out already holds the .mh path. Keep it when that file exists.
  * Otherwise use the same path with .mt, and say so.
@@ -700,6 +784,7 @@ begin
 			return false
 		end
 		mh_use_mt_if_mh_missing(out)
+		mh_search_include_dirs(out, out_cap, @rel[0])
 		return true
 	end
 
@@ -723,6 +808,7 @@ begin
 	else
 		snprintf(out, out_cap, "%s%s", dir, @rel[0])
 	end
+	mh_search_include_dirs(out, out_cap, @rel[0])
 
 	return true
 end mh_resolve_import_path

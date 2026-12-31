@@ -201,6 +201,14 @@ bool tmodc__mh__mh_reader__mh_format_h_include(const char* source_path, const ch
  */
 
 /**
+ * Directories tried after the usual .mh path misses.
+ * The pointers stay owned by the command line.
+ */
+
+/* === PROC/FUNC EXPORT === */
+void tmodc__mh__mh_reader__mh_set_include_dirs(tmodc__mh__mh_reader__pcchar* dirs, size_t count);
+
+/**
  * Resolve IMPORT ... FROM to a .mh path.
  * Quoted: the written file, joined to the compiling .mc directory.
  * Unquoted: <package root>/dots turned into slashes>.mh.

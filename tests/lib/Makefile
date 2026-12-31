@@ -3,10 +3,12 @@
 # 	make -C tests run
 # 	make -C tests clean
 
-HERE 	:= $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
-TMODC 	:= $(HERE)/../../bin/tmodc
-CC 		?= gcc
-CFLAGS 	:= -std=c11 -Wall -Wextra
+HERE 		:= $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
+TMODC 		:= $(HERE)/../../bin/tmodc
+TMODC_FLAGS := -I $(HERE)/../../src
+CC 			?= gcc
+INCLUDES 	:= $(HERE)/../../include
+CFLAGS 		:= -std=c11 -Wall -Wextra -I$(INCLUDES)
 
 PROG 	:= test_all
 PROG_MC	:= $(HERE)/tmodc/tests/$(PROG).mc
@@ -27,11 +29,11 @@ LIB_MHS 	:= $(LIB_MCS:.mc=.mh)
 all: $(BIN)
 
 # One tmodc run per library writes that stem's .c, .h, and .mh
-$(LIB_DIR)/%c $(LIB_DIR)/%.h $(LIB_DIR)/%.mh: $(LIB_DIR)/%.mc $(TMODC)
-		$(TMODC) $< -C -H -M
+$(LIB_DIR)/%.c $(LIB_DIR)/%.h $(LIB_DIR)/%.mh: $(LIB_DIR)/%.mc $(TMODC)
+		$(TMODC) $(TMODC_FLAGS) $< -C -H -M
 
 $(PROG_C) $(PROG_H) &: $(PROG_MC) $(LIB_MHS) $(TMODC)
-	$(TMODC) $(PROG_MC) -C -H
+	$(TMODC) $(TMODC_FLAGS) $(PROG_MC) -C -H
 
 $(BIN): $(PROG_C) $(LIB_CS) $(PROG_H) $(LIB_HS) | $(BIN_DIR)
 		$(CC) $(CFLAGS) -o $(BIN) $(PROG_C) $(LIB_CS)

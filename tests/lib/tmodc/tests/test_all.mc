@@ -4,7 +4,7 @@ Import TIO, TIO::print, TIO::fprint, TIO::error,
 	from tmodc.lib.IO
 Import TString, TString::TString, TString::length, TString::length as getLength, TString::value, TString::len as blah
 	from tmodc.lib.String
-Import TCardinal, TCardinal::to_string
+Import TCardinal, TCardinal::toString
 	from tmodc.lib.Cardinal
 Import TReal, TReal::toString
 	from tmodc.lib.Real
@@ -27,7 +27,7 @@ Begin
 	io.print("TInteger: %s\n", i.toString())
 
 	Let u: TCardinal = Cardinal(3.14)
-	io.print("TCardinal: %s\n", u.to_string())
+	io.print("TCardinal: %s\n", u.toString())
 
 	Let r: TReal = Real(3.14)
 	io.print("TReal: %s\n", r.toString())

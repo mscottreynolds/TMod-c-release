@@ -5,7 +5,7 @@ module tmodc.lib.Integer(n: integer): TInteger
  * example: var n: TInteger = Integer(n)
  *)
 
-import snprintf from "stdio.h"
+import snprintf from System
 
 
 (**

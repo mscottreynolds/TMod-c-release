@@ -5,6 +5,8 @@ module tmodc.lib.String(str: string): TString
  * example: var s: TString = String("...")
  *)
 
+import strlen from System
+
 
 (**
  * Basic TString type.
@@ -12,7 +14,6 @@ module tmodc.lib.String(str: string): TString
 export type TString = struct
     value: string
     length: integer
-    capacity: integer
 end
 
 export function TString::TString(s: string, l: integer): TString
@@ -30,19 +31,6 @@ begin
     return self.value
 end TString::value
 
-// helper function
-export function TString::len(str: string): integer
-begin
-    require str <> nil
-
-    var l: integer = 0
-
-    while str[l] <> '\0' do
-        inc(l)
-    end
-    return l
-end len
-
 
 export function TString::length(ref self: TString): integer
 begin
@@ -53,5 +41,5 @@ end TString::length
 begin
     require str <> nil
 
-    return TString(str, TString::len(str))
+    return TString(str, strlen(str))
 end String

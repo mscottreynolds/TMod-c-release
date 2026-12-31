@@ -6,7 +6,7 @@ module tmodc.lib.Cardinal(n: cardinal): TCardinal
  *)
 
 
-import fprintf, snprintf, FILE from "stdio.h"
+import snprintf from System
 
 
 (**
@@ -36,12 +36,6 @@ end
 export function TCardinal::toString(ref self: TCardinal): string
 begin
     return @self.str[0] as string
-end
-
-
-export function TCardinal::write(ref self: TCardinal, out: ^FILE): integer
-begin
-    return fprintf(out, "%s", @self.str[0])
 end
 
 

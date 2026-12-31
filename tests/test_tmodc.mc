@@ -34,6 +34,7 @@ begin
     return r
 end
 
+type ulong = unsigned long
 
 begin
     var str: TString = TSTRING("Hello world")
@@ -43,4 +44,9 @@ begin
     fprintf(stdout, "INTEGER_MAX: %d\n", INTEGER_MAX)
     fprintf(stdout, "INTEGER_MIN: %d\n", INTEGER_MIN)
     fprintf(stdout, "CARDINAL_MAX: %u\n", CARDINAL_MAX)
+    fprintf(stdout, "sizeof(integer): %d\n", sizeof(integer))
+    fprintf(stdout, "sizeof(cardinal): %d\n", sizeof(cardinal))
+    fprintf(stdout, "sizeof(size_t): %d\n", sizeof(size_t))
+    fprintf(stdout, "sizeof(long): %d\n", sizeof(long))
+    fprintf(stdout, "sizeof(unsigned long): %d\n", sizeof(ulong))
 end

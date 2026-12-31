@@ -28,23 +28,21 @@ import TParser
     from tmodc.parser.parser_common
 import TParser::init, TParser::parse 
     from tmodc.parser.parser_main
-
 import NODE_PROGRAM, node_print, TNode, pNode,
     NODE_CONST_DECL, NODE_LITERAL, SYM_KIND_CONST, symbol_create, pTSymbol,
     from tmodc.node
 import VERSION, VERSION_BASE, BUILD_NUMBER 
     from version
-
 import InitialContext, codegen_generate, 
     from tmodc.codegen.codegen
 import 
     CodegenTarget, TARGET_C, TARGET_HEADER, TARGET_MH, TARGET_VM, 
     TARGET_WASM, TARGET_JSON
     from tmodc.codegen.codegen_common
-
 import semantic_analyze 
     from tmodc.semantic.semantic
-
+import mh_set_include_dirs
+    from tmodc.mh.mh_reader
 import DynBuf, dynbuf_init, dynbuf_append, dynbuf_appendn, dynbuf_append_char,
     dynbuf_free, 
     from tmodc.dynbuf
@@ -59,6 +57,7 @@ import TOK_NUMBER,
 
 
 type pchar = ^char
+type pcchar = const ^char
 type pFILE = ^FILE
 type pbool = ^bool
 type array_of_pchar = ^char[]
@@ -86,6 +85,8 @@ type TCommandLine = struct
     mh_output_path: pchar
     output_dir: pchar       (* -d *)
     output_base: pchar      (* -b stem, overrides unit name *)
+    mh_inc_count: integer   (* -I *)
+    mh_inc_dirs: array[16] of pcchar
     mc_input_count: integer
     mc_inputs: array[512] of pchar
 end
@@ -392,6 +393,7 @@ end resolve_output_path
     results.mh_output_path := nil
     results.output_dir := nil
     results.output_base := nil
+    results.mh_inc_count := 0
     results.mc_input_count := 0
 
     if argc > 1 then
@@ -409,13 +411,15 @@ end resolve_output_path
                 fprintf(stderr, "  -C [file.c]      Generate C and companion .h; default stem from the source filename\n")
                 fprintf(stderr, "                   Several .mc: omit [file.c]; use -d for a shared output directory\n")
                 fprintf(stderr, "  -H [file.h]      Generate header; default stem from the source filename\n")
-                fprintf(stderr, "  -M [file.mh]     Generate modc-mh/1 export table\n")
+                fprintf(stderr, "  -M [file.mh]     Generate modc-mh/1 export table beside the source\n")
+                fprintf(stderr, "                   A written path receives that copy\n")
                 fprintf(stderr, "  -T               Write Unit.mt beside the source; no semantic analysis\n")
                 fprintf(stderr, "  --check-mt       Compare exports with Unit.mt and write nothing\n")
                 fprintf(stderr, "  --require-mt     Fail when Unit.mt is missing\n")
                 fprintf(stderr, "  -d directory     Output directory for auto-named -C/-H files\n")
                 fprintf(stderr, "  -b basename      Output base name (stem) for auto-named -C/-H files\n")
                 fprintf(stderr, "                   (-b and explicit -C/-H/-M paths are illegal with several inputs)\n")
+                fprintf(stderr, "  -I directory     Also search directory for .mh files\n")
                 fprintf(stderr, "\n")
                 fprintf(stderr, "  -q, --quiet      Quiet operation\n")
                 fprintf(stderr, "  --debug          Turn on debug statements (default off)\n")
@@ -492,6 +496,15 @@ end resolve_output_path
             elsif strcmp(arg, "-b") == 0 and i + 1 < argc then
                 inc(i)
                 results.output_base := args[i]
+
+            elsif strcmp(arg, "-I") == 0 and i + 1 < argc then
+                if results.mh_inc_count >= 16 then
+                    fprintf(stderr, "ERROR: more than 16 -I directories\n")
+                    exit(1)
+                end
+                inc(i)
+                results.mh_inc_dirs[results.mh_inc_count] := args[i]
+                inc(results.mh_inc_count)
 
             elsif arg[0] == '-' then
                 // Check invalid options before setting input/output file
@@ -1001,8 +1014,9 @@ begin
                     h_file := h_auto
                 end
                 if options.generate_mh and mh_file == nil then
+                    // Unit.mh stays beside the source, where import lookup reads it.
                     mh_auto := resolve_output_path(input_file, unit_name, unit_len,
-                        options.output_dir, options.output_base, ".mh")
+                        nil, nil, ".mh")
                     mh_file := mh_auto
                 end
 
@@ -1164,6 +1178,8 @@ begin
             return 1
         end
     end
+
+    mh_set_include_dirs(@options.mh_inc_dirs[0], options.mh_inc_count as size_t)
 
     i := 0
     while i < options.mc_input_count do

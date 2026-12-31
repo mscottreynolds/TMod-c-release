@@ -2,6 +2,13 @@
 
 > **Rebrand (July 2026):** Public name **TMod-c**; legacy **Mod-c** during transition. Compiler binary target: **`tmodc`** ( **`modc`** alias retained).
 
+## Version 0.29.2.306
+- **Lookup file.** A plain `-M` writes `Unit.mh` beside the `.mc`. `-T` writes `Unit.mt` there. `-d` and `-b` change the auto-named `.c` and `.h` and leave those two files where import lookup reads them. An explicit `-M path` writes that copy and leaves the beside-source file alone. Help says the export table is written beside the source.
+- **`-I`.** `-I directory` is searched when the usual `.mh` path cannot be opened. Repeatable, at most 16. A seventeenth is `ERROR: more than 16 -I directories`. The directories are tried in order. The first file that can be opened wins. An unquoted import tries the package-root path, then that path's `.mt`, and then each `-I` directory. A relative quoted path joins the compiling `.mc` and then tries `-I`. An absolute quoted path stays as written. A `-I` candidate opens `.mt` when that directory's `.mh` is missing. The generated `#include` uses the path lookup opened. `mh_set_include_dirs` is the setter. The pointers stay owned by the command line.
+- **header System.** `export type pcchar = const ^char`. `export extern var stdin, stdout, stderr: ^FILE`. The `.mh` lines are `export type pcchar complete const ^char` and `export var stdin incomplete`, and the same for `stdout` and `stderr`. `include/System.h` is a symlink to `src/c/System.h`.
+- **`tests/test_tmodc.mc`.** The program prints `sizeof` of `integer`, `cardinal`, `size_t`, `long`, and `unsigned long`.
+- **Library trial.** Not a locked stdlib, and `make test-all` does not build it. `tests/lib/style-guide.md` is the naming table under trial. `tmodc.lib.Input` / `TInput` reads. `tmodc.lib.Output` / `TOutput` writes. `tests/lib/Makefile` passes `-I src`. `tests/lib/Files.mc` is still a mix of `Out`, `TOutput`, and `TIO`. `tests/lib/tmodc/tests/test_all.mc` still imports `tmodc.lib.IO`.
+
 ## Version 0.29.2.305
 - **Unread local.** A `VAR`, `LET`, or `CONST` defined in a procedure body or the program body warns when it is never read. The warning is `semantic_warn_unread_locals: NAME is never read`. It names the declaration and increments the summary's warning count. The check is on by default.
 - A bare `:=` does not count as a read. `+=` and the other compound assignments do. A name in `ASSERT`, a brace list, `countof`, or `@n` counts. A `for` index counts, including `for j :=` on an existing local. File-scope names are not checked.

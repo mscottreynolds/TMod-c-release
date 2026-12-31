@@ -1,19 +1,15 @@
-module tmodc.lib.IO(): TIO
+module tmodc.lib.Out(): TOut
 
 (*
  * Test of a simple wrapper around stdio.
  *)
 
-import FILE, vfprintf, fprintf, stdin, stdout, stderr, snprintf,
+import FILE, stdout,
 	from "stdio.h"
-import va_list, va_copy, va_end, va_start, va_arg 
-    from "stdarg.h"
 
 
-export type TIO = struct
-	stdin: ^FILE
-	stdout: ^FILE
-	stderr: ^FILE
+export type TOutput = struct
+	outStream: ^FILE
 end
 
 
@@ -97,6 +93,12 @@ begin
 end
 	
 
+export function TCardinal::write(ref self: TCardinal, out: ^FILE): integer
 begin
-	return TIO(stdin, stdout, stderr)
+    return fprintf(out, "%s", @self.str[0])
+end
+
+
+begin
+	return TOutput(stdout)
 end IO

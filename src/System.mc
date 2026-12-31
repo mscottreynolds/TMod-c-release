@@ -5,6 +5,7 @@ import from "stdio.h"
 import va_list from "stdarg.h"
 
 export type pchar = ^char
+export type pcchar = const ^char
 export type pvoid = ^void
 export type ppvoid = ^pvoid
 
@@ -12,6 +13,11 @@ export type ppvoid = ^pvoid
 export extern type size_t
 export extern type FILE
 export extern type va_list
+
+(** standard in/out streams *)
+export extern var stdin: ^FILE
+export extern var stdout: ^FILE
+export extern var stderr: ^FILE
 
 (** stdlib functions *)
 export extern procedure exit(status: int)
