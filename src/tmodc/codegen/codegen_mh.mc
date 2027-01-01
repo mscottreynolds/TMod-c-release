@@ -63,8 +63,8 @@ end mh_type_opaque
 type pcchar = const ^char
 
 (*
- * First formal type name if written named type (not ^ / array).
- * Do not chase resolved_type: `sds = ^char` still counts as name sds.
+ * First formal type name when it is a written name. One ^ is included.
+ * An array is not. Do not chase resolved_type: `sds = ^char` still counts as sds.
  *)
 function mh_first_formal_type_name(n: const ^TNode, out_name: ^pcchar, out_len: ^size_t): bool
 begin
@@ -89,10 +89,7 @@ begin
 	if pt == nil then
 		return false
 	end
-	// if pt^.resolved_type <> nil then
-	// 	pt := pt^.resolved_type
-	// end
-	if pt^.is_pointer or pt^.is_array then
+	if pt^.is_array then
 		return false
 	end
 	if pt^.name == nil or pt^.name_len == 0 then

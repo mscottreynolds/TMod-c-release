@@ -2834,6 +2834,10 @@ static void codegen_emit_call_arg_deref(const tmodc__node__TNode* formal, const 
                 return;
     }
     need_addr = codegen_args_needs_address(formal, arg);
+    if (!need_addr && base_depth > 0 && formal != nil && (*(formal)).kind == 13 && ((*(formal)).param).param_type != nil && ((*((*(formal)).param).param_type)).is_pointer && !((*(formal)).param).is_var)
+    {
+        need_addr = true;
+    }
     wrap = need_addr && (auto_deref || base_depth > 0);
     if (need_addr)
     {
@@ -2853,8 +2857,8 @@ static void codegen_emit_call_arg_deref(const tmodc__node__TNode* formal, const 
         tmodc__dynbuf__dynbuf_append_char((ctx).out, ')');
     }
     {
-        const size_t __for_end_l2594_c8 = (base_depth);
-        for (i = 1; i <= __for_end_l2594_c8; i++)
+        const size_t __for_end_l2600_c8 = (base_depth);
+        for (i = 1; i <= __for_end_l2600_c8; i++)
         {
             {
                 tmodc__dynbuf__dynbuf_append((ctx).out, ".base");
@@ -3033,8 +3037,8 @@ static bool codegen_file_has_aggregate_body(const tmodc__node__TNode* prog, bool
                 return false;
     }
     {
-        const size_t __for_end_l2771_c8 = (((*(prog)).program_decl).count);
-        for (i = 1; i <= __for_end_l2771_c8; i++)
+        const size_t __for_end_l2777_c8 = (((*(prog)).program_decl).count);
+        for (i = 1; i <= __for_end_l2777_c8; i++)
         {
             {
                 d = ((*(prog)).program_decl).decls[i - 1];
@@ -3067,8 +3071,8 @@ static bool codegen_aggregate_tag_ready(const tmodc__node__TNode* prog, bool for
                 return false;
     }
     {
-        const size_t __for_end_l2798_c8 = (((*(prog)).program_decl).count);
-        for (i = 1; i <= __for_end_l2798_c8; i++)
+        const size_t __for_end_l2804_c8 = (((*(prog)).program_decl).count);
+        for (i = 1; i <= __for_end_l2804_c8; i++)
         {
             {
                 d = ((*(prog)).program_decl).decls[i - 1];
@@ -3121,8 +3125,8 @@ static bool codegen_pointee_ready(const tmodc__node__TNode* prog, const tmodc__n
                 return true;
     }
     {
-        const size_t __for_end_l2843_c8 = (((*(prog)).program_decl).count);
-        for (i = 1; i <= __for_end_l2843_c8; i++)
+        const size_t __for_end_l2849_c8 = (((*(prog)).program_decl).count);
+        for (i = 1; i <= __for_end_l2849_c8; i++)
         {
             {
                 if (i - 1 >= cap)
@@ -3229,14 +3233,14 @@ static void codegen_flush_pointer_aliases(const tmodc__node__TNode* prog, tmodc_
     }
     count = ((*(prog)).program_decl).count;
     {
-        const size_t __for_end_l2937_c8 = (count);
-        for (wave = 1; wave <= __for_end_l2937_c8; wave++)
+        const size_t __for_end_l2943_c8 = (count);
+        for (wave = 1; wave <= __for_end_l2943_c8; wave++)
         {
             {
                 progress = false;
                 {
-                    const size_t __for_end_l2939_c12 = (count);
-                    for (i = 1; i <= __for_end_l2939_c12; i++)
+                    const size_t __for_end_l2945_c12 = (count);
+                    for (i = 1; i <= __for_end_l2945_c12; i++)
                     {
                         {
                             if (i - 1 >= cap)
@@ -3305,8 +3309,8 @@ void tmodc__codegen__codegen_common__codegen_emit_type_preamble(const tmodc__nod
         exit(1);
     }
     {
-        const size_t __for_end_l2990_c8 = (count);
-        for (i = 1; i <= __for_end_l2990_c8; i++)
+        const size_t __for_end_l2996_c8 = (count);
+        for (i = 1; i <= __for_end_l2996_c8; i++)
         {
             {
                 flags[i - 1] = false;
@@ -3314,8 +3318,8 @@ void tmodc__codegen__codegen_common__codegen_emit_type_preamble(const tmodc__nod
         }
     }
     {
-        const size_t __for_end_l2993_c8 = (count);
-        for (i = 1; i <= __for_end_l2993_c8; i++)
+        const size_t __for_end_l2999_c8 = (count);
+        for (i = 1; i <= __for_end_l2999_c8; i++)
         {
             {
                 d = ((*(prog)).program_decl).decls[i - 1];
@@ -3425,8 +3429,8 @@ void tmodc__codegen__codegen_common__codegen_type_order_check(const tmodc__node_
                 return;
     }
     {
-        const size_t __for_end_l3091_c8 = (((*(prog)).program_decl).count);
-        for (i = 1; i <= __for_end_l3091_c8; i++)
+        const size_t __for_end_l3097_c8 = (((*(prog)).program_decl).count);
+        for (i = 1; i <= __for_end_l3097_c8; i++)
         {
             {
                 if (i - 1 >= cap)
@@ -3667,8 +3671,8 @@ static void codegen_emit_anon_union(const tmodc__node__TNode* n, tmodc__codegen_
     tmodc__dynbuf__dynbuf_append((ctx).out, "union {\n");
     (inner).indent = (ctx).indent + 1;
     {
-        const size_t __for_end_l3334_c8 = (((*(n)).struct_decl).field_count);
-        for (i = 1; i <= __for_end_l3334_c8; i++)
+        const size_t __for_end_l3340_c8 = (((*(n)).struct_decl).field_count);
+        for (i = 1; i <= __for_end_l3340_c8; i++)
         {
             {
                 const tmodc__node__TNode* f = ((*(n)).struct_decl).fields[i - 1];
@@ -3737,8 +3741,8 @@ void tmodc__codegen__codegen_common__codegen_common_struct_decl(const tmodc__nod
         tmodc__dynbuf__dynbuf_append((ctx).out, " base;\n");
     }
     {
-        const size_t __for_end_l3400_c8 = (((*(n)).struct_decl).field_count);
-        for (i = 1; i <= __for_end_l3400_c8; i++)
+        const size_t __for_end_l3406_c8 = (((*(n)).struct_decl).field_count);
+        for (i = 1; i <= __for_end_l3406_c8; i++)
         {
             {
                 tmodc__node__pNode f = ((*(n)).struct_decl).fields[i - 1];
@@ -3785,8 +3789,8 @@ void tmodc__codegen__codegen_common__codegen_common_union_decl(const tmodc__node
     codegen_append_c_name((ctx).out, n, ((*(n)).struct_decl).name, ((*(n)).struct_decl).name_len);
     tmodc__dynbuf__dynbuf_append((ctx).out, " {\n");
     {
-        const size_t __for_end_l3450_c8 = (((*(n)).struct_decl).field_count);
-        for (i = 1; i <= __for_end_l3450_c8; i++)
+        const size_t __for_end_l3456_c8 = (((*(n)).struct_decl).field_count);
+        for (i = 1; i <= __for_end_l3456_c8; i++)
         {
             {
                 const tmodc__node__TNode* f = ((*(n)).struct_decl).fields[i - 1];
@@ -3832,8 +3836,8 @@ void tmodc__codegen__codegen_common__codegen_common_enum_type(const tmodc__node_
     tmodc__codegen__codegen_common__emit_indent((ctx).out, (ctx).indent);
     tmodc__dynbuf__dynbuf_append((ctx).out, "enum {\n");
     {
-        const size_t __for_end_l3497_c8 = (((*(en)).enum_type).count);
-        for (i = 1; i <= __for_end_l3497_c8; i++)
+        const size_t __for_end_l3503_c8 = (((*(en)).enum_type).count);
+        for (i = 1; i <= __for_end_l3503_c8; i++)
         {
             {
                 const tmodc__node__TNode* item = ((*(en)).enum_type).elements[i - 1];
@@ -4148,8 +4152,8 @@ void tmodc__codegen__codegen_common__codegen_common_expr(const tmodc__node__TNod
                 }
             }
             {
-                const size_t __for_end_l3784_c16 = (((*(n)).call).argc);
-                for (i = 1; i <= __for_end_l3784_c16; i++)
+                const size_t __for_end_l3790_c16 = (((*(n)).call).argc);
+                for (i = 1; i <= __for_end_l3790_c16; i++)
                 {
                     {
                         if (i > 1 || (((*(n)).call).callee_expr == nil && ((*(n)).call).receiver_expr != nil))
@@ -4460,8 +4464,8 @@ void tmodc__codegen__codegen_common__codegen_common_expr(const tmodc__node__TNod
             tmodc__dynbuf__dynbuf_append_char((ctx).out, ')');
         }
         {
-            const size_t __for_end_l3993_c12 = (up);
-            for (ui = 1; ui <= __for_end_l3993_c12; ui++)
+            const size_t __for_end_l3999_c12 = (up);
+            for (ui = 1; ui <= __for_end_l3999_c12; ui++)
             {
                 {
                     tmodc__dynbuf__dynbuf_append((ctx).out, ".base");
@@ -4501,8 +4505,8 @@ void tmodc__codegen__codegen_common__codegen_common_emit_literal(const tmodc__no
             if (prefix == 'x' || prefix == 'X')
             {
                 {
-                    const size_t __for_end_l4032_c20 = (len);
-                    for (i = 1; i <= __for_end_l4032_c20; i++)
+                    const size_t __for_end_l4038_c20 = (len);
+                    for (i = 1; i <= __for_end_l4038_c20; i++)
                     {
                         {
                             if (s[i - 1] != '_')
@@ -4518,8 +4522,8 @@ void tmodc__codegen__codegen_common__codegen_common_emit_literal(const tmodc__no
             {
                 tmodc__dynbuf__dynbuf_append_char((ctx).out, '0');
                 {
-                    const size_t __for_end_l4041_c20 = (len);
-                    for (i = 3; i <= __for_end_l4041_c20; i++)
+                    const size_t __for_end_l4047_c20 = (len);
+                    for (i = 3; i <= __for_end_l4047_c20; i++)
                     {
                         {
                             if (s[i - 1] != '_')
@@ -4541,8 +4545,8 @@ void tmodc__codegen__codegen_common__codegen_common_emit_literal(const tmodc__no
             }
         }
         {
-            const size_t __for_end_l4058_c12 = (len);
-            for (i = 1; i <= __for_end_l4058_c12; i++)
+            const size_t __for_end_l4064_c12 = (len);
+            for (i = 1; i <= __for_end_l4064_c12; i++)
             {
                 {
                     if (s[i - 1] != '_')
@@ -4579,8 +4583,8 @@ void tmodc__codegen__codegen_common__codegen_common_array_literal(const tmodc__n
             tmodc__dynbuf__dynbuf_append((ctx).out, "(");
         }
         {
-            const size_t __for_end_l4089_c12 = (((*(n)).array_literal).count);
-            for (i = 1; i <= __for_end_l4089_c12; i++)
+            const size_t __for_end_l4095_c12 = (((*(n)).array_literal).count);
+            for (i = 1; i <= __for_end_l4095_c12; i++)
             {
                 {
                     if (i > 1)
@@ -4610,8 +4614,8 @@ void tmodc__codegen__codegen_common__codegen_common_array_literal(const tmodc__n
     }
     tmodc__dynbuf__dynbuf_append((ctx).out, "{");
     {
-        const size_t __for_end_l4114_c8 = (((*(n)).array_literal).count);
-        for (i = 1; i <= __for_end_l4114_c8; i++)
+        const size_t __for_end_l4120_c8 = (((*(n)).array_literal).count);
+        for (i = 1; i <= __for_end_l4120_c8; i++)
         {
             {
                 if (i > 1)
@@ -4688,8 +4692,8 @@ void tmodc__codegen__codegen_common__codegen_common_field_access(const tmodc__no
         size_t d = ((*(n)).field_access).base_depth;
         size_t i = {0};
         {
-            const size_t __for_end_l4182_c12 = (d);
-            for (i = 1; i <= __for_end_l4182_c12; i++)
+            const size_t __for_end_l4188_c12 = (d);
+            for (i = 1; i <= __for_end_l4188_c12; i++)
             {
                 {
                     tmodc__dynbuf__dynbuf_append((ctx).out, ".base");
@@ -4790,13 +4794,13 @@ void tmodc__codegen__codegen_common__codegen_common_inc_dec(const tmodc__node__T
     {
                 return;
     }
-    bool is_compound_l4284_c20 = (((*(n)).binary).right != nil);
-    if (is_compound_l4284_c20 && !as_statement)
+    bool is_compound_l4290_c20 = (((*(n)).binary).right != nil);
+    if (is_compound_l4290_c20 && !as_statement)
     {
         tmodc__dynbuf__dynbuf_append_char((ctx).out, '(');
     }
     tmodc__codegen__codegen_common__codegen_common_expr(((*(n)).binary).left, ctx);
-    if (is_compound_l4284_c20)
+    if (is_compound_l4290_c20)
     {
         if ((*(n)).kind == 42)
         {
@@ -4819,7 +4823,7 @@ void tmodc__codegen__codegen_common__codegen_common_inc_dec(const tmodc__node__T
             tmodc__dynbuf__dynbuf_append((ctx).out, "--");
         }
     }
-    if (is_compound_l4284_c20 && !as_statement)
+    if (is_compound_l4290_c20 && !as_statement)
     {
         tmodc__dynbuf__dynbuf_append_char((ctx).out, ')');
     }

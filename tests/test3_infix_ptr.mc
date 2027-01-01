@@ -10,4 +10,6 @@ begin
 end
 
 begin
+	var q: Point
+	q add q
 end test3_infix_ptr

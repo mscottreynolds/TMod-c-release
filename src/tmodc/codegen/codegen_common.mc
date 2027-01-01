@@ -2576,6 +2576,12 @@ begin
     end
 
     need_addr := codegen_args_needs_address(formal, arg)
+    // ^Owner on an ancestor: address of the base. VAR is rejected earlier.
+    if not need_addr and base_depth > 0 and formal <> nil and
+            formal.kind == NODE_PARAM and formal.param.param_type <> nil and
+            formal.param.param_type^.is_pointer and not formal.param.is_var then
+        need_addr := true
+    end
     wrap := need_addr and (auto_deref or base_depth > 0)
 
     if need_addr then

@@ -343,17 +343,13 @@ void tmodc__semantic__semantic__semantic_error_at(tmodc__node__pNode n, const ch
  * False => static / factory: no formals, or first formal type <> owner, or
  * not a type-qualified method.
  * Owner is the written name: `s: sds` is instance even if `sds = ^char`.
- * Use-site `^Owner` (`s: ^sds`) is not instance (v1). Do not chase resolved_type.
+ * One written ^Owner is instance, including const ^Owner. An array stays static.
+ * Do not chase resolved_type.
  */
 
 /**
- * Type:: methods: instance vs static is determined by first formal type
- * (see semantic_method_is_instance). Both forms are legal at declaration;
- * resolve first formal type early so bad type names still fail here.
- */
-
-/**
- * If ty names TYPE ... = PROCEDURE/FUNCTION ... return NODE_METHOD_TYPE (else nil).
+ * True when the first formal is one written ^Owner, including const ^Owner.
+ * A by-value owner and an array formal are false. Do not chase resolved_type.
  */
 
 /**

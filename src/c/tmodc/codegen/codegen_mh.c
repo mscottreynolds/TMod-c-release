@@ -103,7 +103,7 @@ static bool mh_first_formal_type_name(const tmodc__node__TNode* n, pcchar* out_n
     {
                 return false;
     }
-    if (((*pt)).is_pointer || ((*pt)).is_array)
+    if (((*pt)).is_array)
     {
                 return false;
     }
@@ -347,8 +347,8 @@ static void mh_append_signature(tmodc__dynbuf__DynBuf* out, const tmodc__node__T
     tmodc__dynbuf__dynbuf_append_char(out, ' ');
     tmodc__dynbuf__dynbuf_append_char(out, '(');
     {
-        const size_t __for_end_l338_c5 = (count);
-        for (i = 1; i <= __for_end_l338_c5; i++)
+        const size_t __for_end_l335_c5 = (count);
+        for (i = 1; i <= __for_end_l335_c5; i++)
         {
             {
                 p = (((*params_list)).param_list).params[i - 1];
@@ -402,8 +402,8 @@ static void mh_append_type_signature(tmodc__dynbuf__DynBuf* out, const tmodc__no
     tmodc__dynbuf__dynbuf_append_char(out, ' ');
     tmodc__dynbuf__dynbuf_append_char(out, '(');
     {
-        const size_t __for_end_l385_c5 = (count);
-        for (i = 1; i <= __for_end_l385_c5; i++)
+        const size_t __for_end_l382_c5 = (count);
+        for (i = 1; i <= __for_end_l382_c5; i++)
         {
             {
                 p = (((*pl)).param_list).params[i - 1];
@@ -452,8 +452,8 @@ static void mh_append_unit_signature(tmodc__dynbuf__DynBuf* out, const tmodc__no
     tmodc__dynbuf__dynbuf_append_char(out, ' ');
     tmodc__dynbuf__dynbuf_append_char(out, '(');
     {
-        const size_t __for_end_l433_c5 = (count);
-        for (i = 1; i <= __for_end_l433_c5; i++)
+        const size_t __for_end_l430_c5 = (count);
+        for (i = 1; i <= __for_end_l430_c5; i++)
         {
             {
                 p = (((*n)).program_decl).params[i - 1];
@@ -498,8 +498,8 @@ static void mh_append_field_items(tmodc__dynbuf__DynBuf* out, const tmodc__node_
                 return;
     }
     {
-        const size_t __for_end_l474_c5 = ((((*st)).struct_decl).field_count);
-        for (i = 1; i <= __for_end_l474_c5; i++)
+        const size_t __for_end_l471_c5 = ((((*st)).struct_decl).field_count);
+        for (i = 1; i <= __for_end_l471_c5; i++)
         {
             {
                 f = (((*st)).struct_decl).fields[i - 1];
@@ -644,8 +644,8 @@ static void mh_emit_export_enum_members(tmodc__dynbuf__DynBuf* out, const tmodc_
                 return;
     }
     {
-        const size_t __for_end_l604_c5 = ((((*en)).enum_type).count);
-        for (i = 1; i <= __for_end_l604_c5; i++)
+        const size_t __for_end_l601_c5 = ((((*en)).enum_type).count);
+        for (i = 1; i <= __for_end_l601_c5; i++)
         {
             {
                 item = (((*en)).enum_type).elements[i - 1];
@@ -721,8 +721,8 @@ static void mh_emit_export_binding(tmodc__dynbuf__DynBuf* out, const tmodc__node
         complete_word = "incomplete";
     }
     {
-        const size_t __for_end_l678_c5 = ((((*n)).var_decl).count);
-        for (i = 1; i <= __for_end_l678_c5; i++)
+        const size_t __for_end_l675_c5 = ((((*n)).var_decl).count);
+        for (i = 1; i <= __for_end_l675_c5; i++)
         {
             {
                 tmodc__node__pNode item = (((*n)).var_decl).items[i - 1];
@@ -834,8 +834,8 @@ bool tmodc__codegen__codegen_mh__codegen_mh_has_exports(const tmodc__node__TNode
                 return false;
     }
     {
-        const size_t __for_end_l770_c5 = ((((*root)).program_decl).count);
-        for (i = 1; i <= __for_end_l770_c5; i++)
+        const size_t __for_end_l767_c5 = ((((*root)).program_decl).count);
+        for (i = 1; i <= __for_end_l767_c5; i++)
         {
             {
                 tmodc__node__pNode d = (((*root)).program_decl).decls[i - 1];
@@ -910,8 +910,8 @@ void tmodc__codegen__codegen_mh(tmodc__codegen__codegen_common__CodegenContext c
     tmodc__dynbuf__dynbuf_append_char(out, '\n');
     mh_emit_line(out, "@format 1");
     {
-        const size_t __for_end_l825_c5 = ((((*n)).program_decl).count);
-        for (i = 1; i <= __for_end_l825_c5; i++)
+        const size_t __for_end_l822_c5 = ((((*n)).program_decl).count);
+        for (i = 1; i <= __for_end_l822_c5; i++)
         {
             {
                 mh_emit_exported_decl(out, (((*n)).program_decl).decls[i - 1]);

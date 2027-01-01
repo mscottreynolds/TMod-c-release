@@ -5846,7 +5846,8 @@ end semantic_proc_sym_name
  * False => static / factory: no formals, or first formal type <> owner, or
  * not a type-qualified method.
  * Owner is the written name: `s: sds` is instance even if `sds = ^char`.
- * Use-site `^Owner` (`s: ^sds`) is not instance (v1). Do not chase resolved_type.
+ * One written ^Owner is instance, including const ^Owner. An array stays static.
+ * Do not chase resolved_type.
  *)
  function semantic_method_is_instance(ctx: pTSemanticContext, decl: pNode): bool
  begin
@@ -5891,10 +5892,9 @@ end semantic_proc_sym_name
 	// 	pt := pt^.resolved_type
 	// end
 
-	// // v1 instance receivers are by-value named owner type, not ^Owner
 	// Written name vs owner. Do not follow resolved_type (alias-to-pointer
-	// would become ^char and fail is_pointer). Use-site ^ / array only.
-	if pt^.is_pointer or pt^.is_array then
+	// would become ^char and fail the name test). An array stays static.
+	if pt^.is_array then
 		return false
 	end
 	if pt^.name == nil or pt^.name_len == 0 then
@@ -5905,6 +5905,82 @@ end semantic_method_is_instance
 
 
 (**
+ * True when the first formal is one written ^Owner, including const ^Owner.
+ * A by-value owner and an array formal are false. Do not chase resolved_type.
+ *)
+function semantic_method_formal_is_caret(ctx: pTSemanticContext, decl: pNode): bool
+begin
+	var params_list: pNode = nil
+	var self_param: pNode = nil
+	var pt: pTType = nil
+	var owner: const ^char = nil
+	var owner_len: size_t = 0
+
+	if decl == nil then
+		return false
+	end
+	if decl^.kind <> NODE_PROC_DECL and decl^.kind <> NODE_FUNC_DECL then
+		return false
+	end
+	owner := decl^.proc_decl.method_owner
+	owner_len := decl^.proc_decl.method_owner_len
+	if owner == nil or owner_len == 0 then
+		return false
+	end
+	params_list := decl^.proc_decl.params
+	if params_list == nil or params_list^.kind <> NODE_PARAM_LIST or
+			params_list^.param_list.count == 0 then
+		return false
+	end
+	self_param := params_list^.param_list.params[0]
+	if self_param == nil or self_param^.kind <> NODE_PARAM then
+		return false
+	end
+	pt := self_param^.param.param_type
+	if pt == nil then
+		return false
+	end
+	semantic_resolve_type(ctx, pt, self_param)
+	if pt^.is_array or not pt^.is_pointer then
+		return false
+	end
+	if pt^.name == nil or pt^.name_len == 0 then
+		return false
+	end
+	return semantic_names_equal(pt^.name, pt^.name_len, owner, owner_len)
+end semantic_method_formal_is_caret
+
+
+(*
+ * True when the receiver formal is VAR. VAR rebinds the caller's pointer,
+ * so an ancestor base is not a legal actual.
+ *)
+function semantic_method_receiver_is_var(decl: pNode): bool
+begin
+	var params_list: pNode = nil
+	var self_param: pNode = nil
+
+	if decl == nil then
+		return false
+	end
+	if decl^.kind <> NODE_PROC_DECL and decl^.kind <> NODE_FUNC_DECL then
+		return false
+	end
+	params_list := decl^.proc_decl.params
+	if params_list == nil or params_list^.kind <> NODE_PARAM_LIST or
+			params_list^.param_list.count == 0 or
+			params_list^.param_list.params == nil then
+		return false
+	end
+	self_param := params_list^.param_list.params[0]
+	if self_param == nil or self_param^.kind <> NODE_PARAM then
+		return false
+	end
+	return self_param^.param.is_var
+end semantic_method_receiver_is_var
+
+
+(*
  * Type:: methods: instance vs static is determined by first formal type
  * (see semantic_method_is_instance). Both forms are legal at declaration;
  * resolve first formal type early so bad type names still fail here.
@@ -5920,7 +5996,7 @@ begin
 end semantic_verify_method_self
 
 
-(**
+(*
  * If ty names TYPE ... = PROCEDURE/FUNCTION ... return NODE_METHOD_TYPE (else nil).
  *)
 function semantic_method_type_node(ctx: pTSemanticContext, ty: pTType): pNode
@@ -6310,6 +6386,20 @@ begin
 			n^.call.callee_expr 		:= nil
 			n^.resolved_sym 			:= sym
 			n^.call.base_depth 			:= hit.depth
+			if sym^.decl <> nil and semantic_method_formal_is_caret(ctx, sym^.decl) then
+				if hit.depth == 0 then
+					if not recv_ty^.is_pointer then
+						semantic_error_at(n,
+							"semantic_resolve_call: ^Type method requires a ^Type receiver")
+					end
+					n^.call.auto_deref := false
+				elsif semantic_method_receiver_is_var(sym^.decl) then
+					semantic_error_at(n,
+						"semantic_resolve_call: ^Type VAR method does not walk EXTENDS")
+				end
+				// depth > 0, bare or ref: keep auto_deref from the receiver.
+				// Codegen takes the address of .base.
+			end
 		elsif field_callable then
 			// Oberon: call through field value; no auto-self / no receiver prepend
 			if n^.call.callee_expr == nil then
@@ -6419,7 +6509,37 @@ begin
 				(n^.resolved_sym^.decl <> nil and
 					semantic_method_is_instance(ctx, n^.resolved_sym^.decl))) then
 		n^.call.auto_deref := false
-		begin
+		if n^.resolved_sym^.decl <> nil and
+				semantic_method_formal_is_caret(ctx, n^.resolved_sym^.decl) then
+			var arg_ty: pTType = nil
+			var chain_d: size_t = 0
+
+			arg_ty := semantic_type_of_expr(ctx, n^.call.args[0])
+			if arg_ty <> nil and arg_ty^.is_pointer and arg_ty^.name <> nil and
+					semantic_names_equal(arg_ty^.name, arg_ty^.name_len,
+						n^.call.method_owner, n^.call.method_owner_len) then
+				n^.call.auto_deref := false
+				n^.call.base_depth := 0
+			elsif semantic_chain_depth_to_name(ctx, arg_ty, n^.call.method_owner,
+					n^.call.method_owner_len, @chain_d) and chain_d > 0 then
+				if semantic_method_receiver_is_var(n^.resolved_sym^.decl) then
+					semantic_error_at(n,
+						"semantic_resolve_call: ^Type VAR method does not walk EXTENDS")
+				end
+				// ^Child is upcast on the argument: &((*pc).base).
+				// A Child value has no pointer upcast, so .base stays here.
+				if arg_ty^.is_pointer then
+					n^.call.auto_deref := false
+					n^.call.base_depth := 0
+				else
+					n^.call.auto_deref := false
+					n^.call.base_depth := chain_d
+				end
+			else
+				semantic_error_at(n, 
+					"semantic_resolve_call: ^Type method requires a ^Type argument")
+			end
+		else
 			var arg_ty: pTType = nil
 			var arg0: pNode = n^.call.args[0]
 			var chain_d: size_t = 0
